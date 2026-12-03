@@ -14,7 +14,7 @@ Betreibe Cap selbst: Dieses Projekt stellt keinen Cap-Dienst bereit. Das Modul e
 Baue Caddy für den Produktivbetrieb mit einer exakten, veröffentlichten Modulversion. Mit Go 1.27.4 und Caddy 2.11.9 wurde diese Version geprüft:
 
 ```sh
-xcaddy build v2.11.9 --with github.com/RobinGru/caddy_protector@v1.1.0
+xcaddy build v2.11.9 --with github.com/RobinGru/caddy_protector@v1.1.1
 ```
 
 Der [aktuelle GitHub-Release](https://github.com/RobinGru/caddy_protector/releases/latest) nennt die Installationsversion und den geprüften Softwarestand. Ein Build mit `@main` ist eine instabile Entwicklungsoption und nicht für den Produktivbetrieb empfohlen.
