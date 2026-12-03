@@ -51,7 +51,9 @@ jobs:
         run: go vet ./...
 
   test:
-    name: Test (ubuntu, ${{ matrix.go }})
+    # Keep the protected-branch check context stable across toolchain updates.
+    # The matrix below is the actual Go version; this legacy name is required on main.
+    name: Test (ubuntu, 1.26.10)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -67,7 +69,7 @@ jobs:
           go-version: ${{ matrix.go }}
           cache: true
 
-      - name: Run tests with race detector and coverage
+      - name: Run Go ${{ matrix.go }} tests with race detector and coverage
         run: |
           go test -race -shuffle=on -count=1 -coverprofile=coverage.out -covermode=atomic ./...
           coverage=$(go tool cover -func=coverage.out | awk '/^total:/ {gsub("%", "", $3); print $3}')
