@@ -59,13 +59,15 @@ func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request)
 		data["CSPNonce"] = template.HTMLAttr(cspNonce) // #nosec G203 -- trusted CSP nonce.
 	}
 
-	if err := bb.renderChallengePage(w, data); err != nil {
+	var page bytes.Buffer
+	if err := bb.renderChallengePage(&page, data); err != nil {
 		bb.logger.Error("Challenge-Seite konnte nicht gerendert werden", zap.Error(err))
 		http.Error(w, "Challenge-Seite konnte nicht gerendert werden", http.StatusInternalServerError)
 		return nil
 	}
 
-	return nil
+	_, err = w.Write(page.Bytes())
+	return err
 }
 
 func (bb *CaddyProtector) loadChallengeTemplate() (*template.Template, error) {
@@ -77,7 +79,7 @@ func (bb *CaddyProtector) loadChallengeTemplate() (*template.Template, error) {
 	return template.ParseFiles(bb.TemplatePath)
 }
 
-func (bb *CaddyProtector) renderChallengePage(w http.ResponseWriter, data map[string]any) error {
+func (bb *CaddyProtector) renderChallengePage(w io.Writer, data map[string]any) error {
 	tmpl := bb.challengeTemplate
 	if tmpl == nil {
 		var err error
@@ -189,8 +191,7 @@ func writeBlacklistedResponse(w http.ResponseWriter) {
 func decodeVerifyRequest(r io.Reader) (verifyRequest, verifyDecodeInfo, error) {
 	body, err := io.ReadAll(r)
 	info := verifyDecodeInfo{
-		BodyLength:  len(body),
-		BodyPreview: shortValue(string(body), 512),
+		BodyLength: len(body),
 	}
 	if err != nil {
 		return verifyRequest{}, info, err
@@ -207,13 +208,6 @@ func decodeVerifyRequest(r io.Reader) (verifyRequest, verifyDecodeInfo, error) {
 		return verifyRequest{}, info, fmt.Errorf("json enthält mehrere Werte")
 	}
 	return req, info, nil
-}
-
-func shortValue(value string, maxLen int) string {
-	if len(value) <= maxLen {
-		return value
-	}
-	return value[:maxLen] + "…"
 }
 
 func deriveMACKey(context string, secret []byte) []byte {

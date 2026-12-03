@@ -34,22 +34,20 @@ var (
 
 // Cleanup beendet alle Hintergrund-Refreshes und gibt die Country-Datenbank frei.
 func (bb *CaddyProtector) Cleanup() error {
-	if bb.allowlistStop != nil {
-		close(bb.allowlistStop)
+	if bb.stopRefresh != nil {
+		bb.stopRefresh()
+		bb.stopRefresh = nil
+	}
+	if bb.allowlistDone != nil {
 		<-bb.allowlistDone
-		bb.allowlistStop = nil
 		bb.allowlistDone = nil
 	}
-	if bb.blacklistStop != nil {
-		close(bb.blacklistStop)
+	if bb.blacklistDone != nil {
 		<-bb.blacklistDone
-		bb.blacklistStop = nil
 		bb.blacklistDone = nil
 	}
-	if bb.countryStop != nil {
-		close(bb.countryStop)
+	if bb.countryDone != nil {
 		<-bb.countryDone
-		bb.countryStop = nil
 		bb.countryDone = nil
 	}
 	bb.setCountryDB(nil)

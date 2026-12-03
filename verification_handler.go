@@ -32,7 +32,7 @@ func (bb *CaddyProtector) handleVerify(w http.ResponseWriter, r *http.Request) e
 
 	if !isJSONContentType(r.Header.Get("Content-Type")) {
 		logger.Warn("CaddyProtector-Verify fehlgeschlagen: Content-Type ist nicht application/json")
-		http.Error(w, "unsupported media type", http.StatusUnsupportedMediaType)
+		http.Error(w, "Medientyp wird nicht unterstützt", http.StatusUnsupportedMediaType)
 		return nil
 	}
 
@@ -50,17 +50,17 @@ func (bb *CaddyProtector) handleVerify(w http.ResponseWriter, r *http.Request) e
 			zap.String("hint", `Der Browser muss echtes JSON wie {"token":"...","state":"..."} mit Content-Type application/json senden.`),
 			zap.Error(err),
 		)
-		http.Error(w, "ungueltige anfrage", http.StatusBadRequest)
+		http.Error(w, "Ungültige Anfrage", http.StatusBadRequest)
 		return nil
 	}
 	if strings.TrimSpace(req.Token) == "" {
 		logger.Warn("CaddyProtector-Verify fehlgeschlagen: Cap-Token fehlt")
-		http.Error(w, "token fehlt", http.StatusBadRequest)
+		http.Error(w, "Token fehlt", http.StatusBadRequest)
 		return nil
 	}
 	if strings.TrimSpace(req.State) == "" {
 		logger.Warn("CaddyProtector-Verify fehlgeschlagen: Return-State fehlt")
-		http.Error(w, "state fehlt", http.StatusBadRequest)
+		http.Error(w, "Prüfstatus fehlt", http.StatusBadRequest)
 		return nil
 	}
 
@@ -68,32 +68,32 @@ func (bb *CaddyProtector) handleVerify(w http.ResponseWriter, r *http.Request) e
 	stateClaims, err := bb.verifyReturnState(req.State, now)
 	if err != nil {
 		logger.Warn("CaddyProtector-Verify fehlgeschlagen: Return-State ist ungültig", zap.Error(err))
-		http.Error(w, "challenge abgelaufen", http.StatusForbidden)
+		http.Error(w, "Sicherheitsprüfung abgelaufen", http.StatusForbidden)
 		return nil
 	}
 
 	clientAddr, err := netip.ParseAddr(clientIP)
 	if err != nil {
 		logger.Warn("CaddyProtector-Verify fehlgeschlagen: Client-IP ist ungültig")
-		http.Error(w, "ungueltige client ip", http.StatusBadRequest)
+		http.Error(w, "Ungültige Client-IP", http.StatusBadRequest)
 		return nil
 	}
 	if allowed, retryAfter := bb.allowVerifyAttempt(clientAddr.Unmap(), now); !allowed {
 		logger.Warn("CaddyProtector-Verify lokal begrenzt", zap.Duration("retry_after", retryAfter))
 		w.Header().Set("Retry-After", strconv.Itoa(retryAfterSeconds(retryAfter)))
-		http.Error(w, "too many requests", http.StatusTooManyRequests)
+		http.Error(w, "Zu viele Anfragen", http.StatusTooManyRequests)
 		return nil
 	}
 
 	ok, err := bb.verifyCapToken(r.Context(), req.Token)
 	if err != nil {
 		logger.Error("Cap-Siteverify fehlgeschlagen", zap.Error(err))
-		http.Error(w, "cap verification failed", http.StatusBadGateway)
+		http.Error(w, "Cap-Verifizierung fehlgeschlagen", http.StatusBadGateway)
 		return nil
 	}
 	if !ok {
 		logger.Warn("Cap-Siteverify hat das Token abgelehnt")
-		http.Error(w, "ungueltige verifikation", http.StatusForbidden)
+		http.Error(w, "Ungültige Verifizierung", http.StatusForbidden)
 		return nil
 	}
 
@@ -182,7 +182,7 @@ func (bb *CaddyProtector) verifyCapToken(ctx context.Context, token string) (boo
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, bb.capSiteVerifyURL(), bytes.NewReader(payload))
 	if err != nil {
-		return false, fmt.Errorf("siteverify request konnte nicht erstellt werden: %w", err)
+		return false, fmt.Errorf("Siteverify-Anfrage konnte nicht erstellt werden")
 	}
 	req.Header.Set("Content-Type", "application/json")
 
@@ -190,6 +190,7 @@ func (bb *CaddyProtector) verifyCapToken(ctx context.Context, token string) (boo
 	if err != nil {
 		return false, err
 	}
+	defer client.CloseIdleConnections()
 	resp, err := client.Do(req)
 	if err != nil {
 		return false, redactOutboundError("siteverify", err)
@@ -204,7 +205,7 @@ func (bb *CaddyProtector) verifyCapToken(ctx context.Context, token string) (boo
 		Success bool `json:"success"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&result); err != nil {
-		return false, fmt.Errorf("siteverify response konnte nicht gelesen werden: %w", err)
+		return false, fmt.Errorf("Siteverify-Antwort konnte nicht gelesen werden: %w", err)
 	}
 	return result.Success, nil
 }

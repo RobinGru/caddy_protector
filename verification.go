@@ -32,7 +32,7 @@ func (bb *CaddyProtector) verifyReturnState(raw string, now time.Time) (returnSt
 		return returnStateClaims{}, fmt.Errorf("return_state ist abgelaufen")
 	}
 	if claims.ReturnPath == "" || safeReturnPathFrom(claims.ReturnPath) == "/" && claims.ReturnPath != "/" {
-		return returnStateClaims{}, fmt.Errorf("return_state enthaelt ungueltiges return_to")
+		return returnStateClaims{}, fmt.Errorf("return_state enthält ungültiges return_to")
 	}
 	return claims, nil
 }
@@ -125,10 +125,10 @@ func (bb *CaddyProtector) verifySignedValue(raw string, key []byte, out any) err
 	}
 	payloadJSON, err := base64.RawURLEncoding.DecodeString(payloadPart)
 	if err != nil {
-		return fmt.Errorf("payload konnte nicht dekodiert werden: %w", err)
+		return fmt.Errorf("die Nutzdaten konnten nicht dekodiert werden: %w", err)
 	}
 	if err := json.Unmarshal(payloadJSON, out); err != nil {
-		return fmt.Errorf("payload konnte nicht dekodiert werden: %w", err)
+		return fmt.Errorf("die Nutzdaten konnten nicht dekodiert werden: %w", err)
 	}
 	return nil
 }

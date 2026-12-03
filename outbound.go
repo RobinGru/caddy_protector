@@ -30,13 +30,13 @@ type redirectRejection struct {
 }
 
 func (e *redirectRejection) Error() string {
-	return e.kind + " redirect rejected: " + e.reason
+	return e.kind + "-Weiterleitung abgelehnt: " + e.reason
 }
 
 func (bb *CaddyProtector) newOutboundHTTPClient(kind, rawURL string, capVerification bool, timeout time.Duration) (*http.Client, error) {
 	origin, err := url.Parse(rawURL)
 	if err != nil {
-		return nil, fmt.Errorf("%s_url could not be parsed", kind)
+		return nil, fmt.Errorf("%s_url konnte nicht gelesen werden", kind)
 	}
 	policy := outboundPolicy{kind: kind, origin: origin, capVerification: capVerification}
 	if err := policy.validateInitialURL(); err != nil {
@@ -47,7 +47,7 @@ func (bb *CaddyProtector) newOutboundHTTPClient(kind, rawURL string, capVerifica
 	if transport == nil {
 		defaultTransport, ok := http.DefaultTransport.(*http.Transport)
 		if !ok {
-			return nil, fmt.Errorf("%s outbound transport is unavailable", kind)
+			return nil, fmt.Errorf("HTTP-Transport für %s ist nicht verfügbar", kind)
 		}
 		transport = defaultTransport.Clone()
 		transport.(*http.Transport).DialContext = policy.dialContext
@@ -58,7 +58,7 @@ func (bb *CaddyProtector) newOutboundHTTPClient(kind, rawURL string, capVerifica
 		Timeout:   timeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) > maxOutboundRedirects {
-				return &redirectRejection{kind: kind, reason: fmt.Sprintf("redirect limit of %d exceeded", maxOutboundRedirects)}
+				return &redirectRejection{kind: kind, reason: fmt.Sprintf("Weiterleitungslimit von %d überschritten", maxOutboundRedirects)}
 			}
 			return policy.validateRedirectURL(req.URL)
 		},
@@ -72,10 +72,10 @@ func (p outboundPolicy) validateInitialURL() error {
 func (p outboundPolicy) validateRedirectURL(target *url.URL) error {
 	if p.capVerification {
 		if p.origin.Scheme == httpsScheme && target.Scheme != httpsScheme {
-			return &redirectRejection{kind: p.kind, reason: "HTTPS redirect to HTTP is not allowed"}
+			return &redirectRejection{kind: p.kind, reason: "Weiterleitung von HTTPS zu HTTP ist nicht erlaubt"}
 		}
 		if !sameOrigin(p.origin, target) {
-			return &redirectRejection{kind: p.kind, reason: "cross-origin redirect is not allowed"}
+			return &redirectRejection{kind: p.kind, reason: "Weiterleitung zu einer anderen Herkunft ist nicht erlaubt"}
 		}
 	}
 	if err := p.validateURL(target, false); err != nil {
@@ -86,7 +86,7 @@ func (p outboundPolicy) validateRedirectURL(target *url.URL) error {
 
 func (p outboundPolicy) validateURL(target *url.URL, initial bool) error {
 	if target == nil || target.Scheme == "" || target.Host == "" {
-		return fmt.Errorf("redirect target is not an absolute URL")
+		return fmt.Errorf("das Weiterleitungsziel ist keine absolute URL")
 	}
 
 	isOriginalLocalOrigin := p.origin.Scheme == httpScheme && isLoopbackHost(p.origin.Hostname()) && sameOrigin(p.origin, target)
@@ -97,14 +97,14 @@ func (p outboundPolicy) validateURL(target *url.URL, initial bool) error {
 		}
 	case httpScheme:
 		if !isOriginalLocalOrigin {
-			return fmt.Errorf("redirect target must use HTTPS")
+			return fmt.Errorf("das Weiterleitungsziel muss HTTPS verwenden")
 		}
 	default:
-		return fmt.Errorf("redirect target must use HTTP(S)")
+		return fmt.Errorf("das Weiterleitungsziel muss HTTP(S) verwenden")
 	}
 
 	if initial && target.Scheme == httpScheme && !isOriginalLocalOrigin {
-		return fmt.Errorf("configured URL must use HTTPS unless it is a loopback development origin")
+		return fmt.Errorf("konfigurierte URL muss HTTPS verwenden, außer für lokale Entwicklung über eine Loopback-Adresse")
 	}
 	return nil
 }
@@ -124,11 +124,11 @@ func (p outboundPolicy) dialContext(ctx context.Context, network, address string
 			continue
 		}
 		if !isPublicAddress(address) {
-			return nil, fmt.Errorf("%s destination resolves to a non-public address", p.kind)
+			return nil, fmt.Errorf("das Ziel für %s wird zu einer nicht öffentlichen Adresse aufgelöst", p.kind)
 		}
 	}
 	if len(addresses) == 0 {
-		return nil, fmt.Errorf("%s destination did not resolve to an address", p.kind)
+		return nil, fmt.Errorf("für das Ziel %s konnte keine Adresse aufgelöst werden", p.kind)
 	}
 
 	return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(addresses[0].String(), port))
@@ -140,7 +140,7 @@ func validateLiteralPublicAddress(host string) error {
 		return nil
 	}
 	if !isPublicAddress(address) {
-		return fmt.Errorf("redirect target uses a non-public address")
+		return fmt.Errorf("das Weiterleitungsziel verwendet eine nicht öffentliche Adresse")
 	}
 	return nil
 }
@@ -156,7 +156,7 @@ func sameOrigin(left, right *url.URL) bool {
 func redactOutboundError(kind string, err error) error {
 	var rejected *redirectRejection
 	if errors.As(err, &rejected) {
-		return fmt.Errorf("%s redirect rejected: %s", kind, rejected.reason)
+		return fmt.Errorf("%s-Weiterleitung abgelehnt: %s", kind, rejected.reason)
 	}
-	return fmt.Errorf("%s outbound request failed", kind)
+	return fmt.Errorf("ausgehende Anfrage für %s fehlgeschlagen", kind)
 }

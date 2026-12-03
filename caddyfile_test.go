@@ -1,6 +1,8 @@
 package caddyprotector
 
 import (
+	"math"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -224,5 +226,18 @@ example.com {
 	}
 	if !strings.Contains(string(adapted), `"bypass_api_key":"0123456789abcdef0123456789abcdef"`) {
 		t.Fatal("adapted JSON is missing the API key from the environment")
+	}
+}
+
+func TestParseMinutesDurationRejectsOverflow(t *testing.T) {
+	maxMinutes := math.MaxInt64 / int64(time.Minute)
+	largest, err := parseMinutesDuration(strconv.FormatInt(maxMinutes, 10))
+	if err != nil || largest != time.Duration(maxMinutes)*time.Minute {
+		t.Fatalf("größte darstellbare Minutendauer = %v, Fehler = %v", largest, err)
+	}
+	for _, minutes := range []int64{maxMinutes + 1, math.MaxInt64} {
+		if _, err := parseMinutesDuration(strconv.FormatInt(minutes, 10) + "m"); err == nil {
+			t.Fatalf("zu große Minutendauer %d wurde akzeptiert", minutes)
+		}
 	}
 }

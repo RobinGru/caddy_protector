@@ -2,6 +2,7 @@ package caddyprotector
 
 import (
 	"errors"
+	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -197,5 +198,20 @@ func TestServeHTTPDropsDenyPathPrefixBeforeChallenge(t *testing.T) {
 	}
 	if !rr.conn.closed {
 		t.Fatal("Verbindung sollte geschlossen werden")
+	}
+}
+
+func TestFehlerImSeitentemplateLiefertKeineTeilseite(t *testing.T) {
+	bb := newTestProtector(t)
+	bb.challengeTemplate = template.Must(template.New("test").Funcs(template.FuncMap{
+		"failRender": func() (string, error) { return "", errors.New("synthetischer Renderfehler") },
+	}).Parse("Anfang des HTML-Dokuments{{failRender}}"))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://example.test/geschuetzt", nil)
+	resp := httptest.NewRecorder()
+	if err := bb.serveChallenge(resp, req); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Code != http.StatusInternalServerError || strings.Contains(resp.Body.String(), "Anfang des HTML-Dokuments") {
+		t.Fatalf("Status = %d, Antwort = %q", resp.Code, resp.Body.String())
 	}
 }
