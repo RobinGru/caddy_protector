@@ -22,7 +22,7 @@ func TestReleaseContractAC(t *testing.T) {
 	ciWorkflow := read(".github/workflows/ci.yml")
 
 	t.Run("AC1 and AC5 installation guidance", func(t *testing.T) {
-		if !strings.Contains(readme, "github.com/RobinGru/caddy_protector@v1.0.1") {
+		if !strings.Contains(readme, "github.com/RobinGru/caddy_protector@v1.1.0") {
 			t.Fatal("README must provide an exact production module version")
 		}
 		if !strings.Contains(readme, "@main") || !strings.Contains(readme, "instabile Entwicklungsoption") {
@@ -32,8 +32,8 @@ func TestReleaseContractAC(t *testing.T) {
 
 	t.Run("AC2, AC3, and AC6 release template", func(t *testing.T) {
 		for _, required := range []string{
-			"Go: `>= 1.26.10`",
-			"Caddy: `>= v2.11.7, < v3.0.0`",
+			"Go: `1.27.4` (getestet)",
+			"Caddy: `>= v2.11.9, < v3.0.0`",
 			"Sicherheitsrelevante Änderungen",
 			"Konfigurationsänderungen oder -erweiterungen",
 			"Verhaltensänderungen",

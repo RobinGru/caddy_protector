@@ -2,8 +2,8 @@
 
 ## Kompatibilität
 
-- Go: `>= 1.26.10`
-- Caddy: `>= v2.11.7, < v3.0.0`
+- Go: `1.27.4` (getestet)
+- Caddy: `>= v2.11.9, < v3.0.0`
 
 ## Installation
 
