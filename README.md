@@ -52,7 +52,7 @@ After handling `verify_path`, a request with a valid configured `X-API-Key` skip
 Für den produktiven Einsatz muss Caddy mit einer exakten veröffentlichten Modulversion gebaut werden:
 
 ```bash
-xcaddy build --with github.com/RobinGru/caddy_protector@v1.0.1
+xcaddy build --with github.com/RobinGru/caddy_protector@v1.1.0
 ```
 
 ### Entwicklungs-Builds
