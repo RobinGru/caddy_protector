@@ -29,7 +29,7 @@ func TestCIVerificationPolicyAC(t *testing.T) {
 			"name: Build",
 			"name: Mod tidy check",
 			"name: govulncheck",
-			"govulncheck@v1.6.0",
+			"govulncheck@v1.10.0",
 		} {
 			if !strings.Contains(workflow, required) {
 				t.Fatalf("workflow must contain %q", required)
