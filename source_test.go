@@ -2,10 +2,13 @@ package caddyprotector
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -57,20 +60,91 @@ func TestIPListRefreshRejectsRedirectAndRetainsSnapshot(t *testing.T) {
 	bb.allowlist.Store(previous)
 	core, logs := observer.New(zap.WarnLevel)
 	bb.logger = zap.New(core)
-	stop := make(chan struct{})
+	ctx, stop := context.WithCancel(t.Context())
+	t.Cleanup(stop)
 	done := make(chan struct{})
-	go bb.runIPListRefreshLoop("allowlist", time.Millisecond, stop, done, bb.loadAllowlist, bb.allowlist.Store)
+	go bb.runIPListRefreshLoop(ctx, "allowlist", time.Millisecond, done, bb.loadAllowlist, bb.allowlist.Store)
 
 	deadline := time.Now().Add(time.Second)
 	for logs.FilterMessage("IP-Listen-Refresh fehlgeschlagen").Len() == 0 && time.Now().Before(deadline) {
 		time.Sleep(time.Millisecond)
 	}
-	close(stop)
+	stop()
 	<-done
 	if logs.FilterMessage("IP-Listen-Refresh fehlgeschlagen").Len() == 0 {
 		t.Fatal("refresh failure was not logged")
 	}
 	if current := bb.allowlist.Load().(*ipAllowlist); current != previous {
 		t.Fatal("refresh replaced the previous snapshot after a rejected redirect")
+	}
+}
+
+func TestLokaleIPListeHatEineGroessenbegrenzung(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ips.txt")
+	if err := os.WriteFile(path, []byte("192.0.2.1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	body, err := readIPListFile(path, int64(len("192.0.2.1")))
+	if err != nil || string(body) != "192.0.2.1" {
+		t.Fatalf("beim erlaubten Limit: Inhalt = %q, Fehler = %v", body, err)
+	}
+	if _, err := readIPListFile(path, 3); err == nil {
+		t.Fatal("Datei oberhalb des Limits wurde akzeptiert")
+	}
+}
+
+func TestCleanupBrichtLaufendeListenaktualisierungAb(t *testing.T) {
+	bb := newTestProtector(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	bb.stopRefresh = cancel
+	bb.allowlistDone = make(chan struct{})
+	started := make(chan struct{})
+	load := func(ctx context.Context) (*ipAllowlist, error) {
+		close(started)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	store := func(any) { t.Error("abgebrochene Aktualisierung wurde übernommen") }
+	go bb.runIPListRefreshLoop(ctx, "allowlist", time.Millisecond, bb.allowlistDone, load, store)
+
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Listenaktualisierung wurde nicht gestartet")
+	}
+	cleaned := make(chan error, 1)
+	go func() { cleaned <- bb.Cleanup() }()
+	select {
+	case err := <-cleaned:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		cancel()
+		t.Fatal("Cleanup wartet auf die laufende Listenaktualisierung")
+	}
+}
+
+func TestListenquellenInDiagnosenOhneAbfrageparameter(t *testing.T) {
+	const querySecret = "synthetischer-download-schluessel"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("token") != querySecret {
+			http.Error(w, "fehlender Testschlüssel", http.StatusBadRequest)
+			return
+		}
+		_, _ = fmt.Fprint(w, "192.0.2.1\n")
+	}))
+	t.Cleanup(server.Close)
+
+	bb := newTestProtector(t)
+	bb.WhitelistURL = server.URL + "/ips?token=" + querySecret
+	list, err := bb.loadAllowlist(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	diagnostics := strings.Join(list.sources, " ")
+	if strings.Contains(diagnostics, querySecret) || !strings.Contains(diagnostics, server.URL+"/ips") {
+		t.Fatalf("unerwartete Quellenangabe: %q", diagnostics)
 	}
 }

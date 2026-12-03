@@ -3,6 +3,7 @@ package caddyprotector
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -81,7 +82,7 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 	case "allow_for":
 		duration, err := parseMinutesDuration(arg)
 		if err != nil {
-			return d.Errf("ungueltige allow_for-Dauer: %v", err)
+			return d.Errf("ungültige allow_for-Dauer: %v", err)
 		}
 		bb.AllowFor = caddy.Duration(duration)
 	case "cap_api_url":
@@ -101,13 +102,13 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 	case "cookie_secure":
 		value, err := strconv.ParseBool(arg)
 		if err != nil {
-			return d.Errf("ungueltiger cookie_secure-Wert: %v", err)
+			return d.Errf("ungültiger cookie_secure-Wert: %v", err)
 		}
 		bb.CookieSecure = &value
 	case "cookie_http_only":
 		value, err := strconv.ParseBool(arg)
 		if err != nil {
-			return d.Errf("ungueltiger cookie_http_only-Wert: %v", err)
+			return d.Errf("ungültiger cookie_http_only-Wert: %v", err)
 		}
 		bb.CookieHTTPOnly = &value
 	case "cookie_same_site":
@@ -127,7 +128,7 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 	case "whitelist_refresh":
 		duration, err := parseMinutesDuration(arg)
 		if err != nil {
-			return d.Errf("ungueltige whitelist_refresh-Dauer: %v", err)
+			return d.Errf("ungültige whitelist_refresh-Dauer: %v", err)
 		}
 		bb.WhitelistRefresh = caddy.Duration(duration)
 	case "blacklist_ip":
@@ -139,7 +140,7 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 	case "blacklist_refresh":
 		duration, err := parseMinutesDuration(arg)
 		if err != nil {
-			return d.Errf("ungueltige blacklist_refresh-Dauer: %v", err)
+			return d.Errf("ungültige blacklist_refresh-Dauer: %v", err)
 		}
 		bb.BlacklistRefresh = caddy.Duration(duration)
 	case "country_url":
@@ -147,7 +148,7 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 	case "country_url_refresh":
 		duration, err := parseMinutesDuration(arg)
 		if err != nil {
-			return d.Errf("ungueltige country_url_refresh-Dauer: %v", err)
+			return d.Errf("ungültige country_url_refresh-Dauer: %v", err)
 		}
 		bb.CountryRefresh = caddy.Duration(duration)
 	case "template":
@@ -160,20 +161,24 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 
 func parseMinutesDuration(raw string) (time.Duration, error) {
 	if raw == "" {
-		return 0, fmt.Errorf("dauer muss in Minuten angegeben werden")
+		return 0, fmt.Errorf("die Dauer muss in Minuten angegeben werden")
 	}
 
 	minutesText := strings.TrimSuffix(raw, "m")
 	if minutesText == "" || strings.ContainsAny(minutesText, ".+-") {
-		return 0, fmt.Errorf("dauer muss als positive ganze Minuten angegeben werden, z.B. 120 oder 120m")
+		return 0, fmt.Errorf("die Dauer muss als positive ganze Minuten angegeben werden, z. B. 120 oder 120m")
 	}
 
-	minutes, err := strconv.Atoi(minutesText)
+	minutes, err := strconv.ParseInt(minutesText, 10, 64)
 	if err != nil {
-		return 0, fmt.Errorf("dauer muss als positive ganze Minuten angegeben werden, z.B. 120 oder 120m")
+		return 0, fmt.Errorf("die Dauer muss als positive ganze Minuten angegeben werden, z. B. 120 oder 120m")
 	}
 	if minutes <= 0 {
-		return 0, fmt.Errorf("dauer muss groesser als 0 Minuten sein")
+		return 0, fmt.Errorf("die Dauer muss größer als 0 Minuten sein")
+	}
+
+	if minutes > math.MaxInt64/int64(time.Minute) {
+		return 0, fmt.Errorf("die Minutenangabe überschreitet die maximal darstellbare Dauer")
 	}
 
 	return time.Duration(minutes) * time.Minute, nil

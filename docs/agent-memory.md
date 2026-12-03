@@ -1,13 +1,11 @@
-# Repository memory
+# Projektwissen
 
-This repository provides the `caddy_protector` Caddy HTTP middleware. GitHub Actions checks pull requests before they can merge into `main`.
+Dieses Repository enthält das Caddy-HTTP-Modul `caddy_protector`. Hinweise für Wartung und Veröffentlichung stehen im [Release-Prozess](release-process.md).
 
-## Index
+## Inhalt
 
-- [Required check names](#required-check-names)
+- [Pflichtchecks für `main`](#pflichtchecks-für-main)
 
-## Required check names
+## Pflichtchecks für `main`
 
-The external GitHub ruleset [Protect main](https://github.com/RobinGru/caddy_protector/rules/20201130) requires exact check names from GitHub Actions. The test job includes the Go matrix version in its name. Updating that version changes the reported check name, but does not update the ruleset automatically; a successful workflow can therefore leave merging blocked by an obsolete expected check.
-
-When changing the test matrix version or another required job name, reconcile the corresponding ruleset entry with the actual reported check and preserve its GitHub Actions source. Verify both workflow success and the PR merge requirements.
+GitHub kann sowohl klassische Branch-Schutzregeln als auch den separaten Regelsatz [Protect main](https://github.com/RobinGru/caddy_protector/rules/20201130) auf denselben Branch anwenden. Wenn trotz grüner CI ein alter Checkname einen Merge blockiert, prüfe beide Stellen. Das Vorgehen beim Austausch eines Eintrags steht im Abschnitt [Vor der Veröffentlichung](release-process.md#vor-der-veröffentlichung).

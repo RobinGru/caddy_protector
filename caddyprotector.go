@@ -40,7 +40,6 @@ type verifyRequest struct {
 
 type verifyDecodeInfo struct {
 	BodyLength          int
-	BodyPreview         string
 	OriginalDecodeError string
 }
 
@@ -211,11 +210,9 @@ type CaddyProtector struct {
 	blacklist             atomic.Value
 	countryDBMu           sync.RWMutex
 	countryDB             *countryDB
-	allowlistStop         chan struct{}
+	stopRefresh           context.CancelFunc
 	allowlistDone         chan struct{}
-	blacklistStop         chan struct{}
 	blacklistDone         chan struct{}
-	countryStop           chan struct{}
 	countryDone           chan struct{}
 	whitelistCountrySet   map[string]struct{}
 	blacklistCountrySet   map[string]struct{}

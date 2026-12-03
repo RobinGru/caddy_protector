@@ -54,14 +54,14 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 	}
 	bb.challengeTemplate = challengeTemplate
 
-	allowlist, err := bb.loadAllowlist(context.Background())
+	allowlist, err := bb.loadAllowlist(ctx.Context)
 	if err != nil {
 		return err
 	}
 	bb.allowlist.Store(allowlist)
 	bb.logAllowlistLoaded("initial", allowlist)
 
-	blacklist, err := bb.loadBlacklist(context.Background())
+	blacklist, err := bb.loadBlacklist(ctx.Context)
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 	bb.logIPListLoaded("initial", "blacklist", blacklist)
 
 	if bb.hasCountryRules {
-		countryDB, err := bb.loadCountryDB(context.Background())
+		countryDB, err := bb.loadCountryDB(ctx.Context)
 		if err != nil {
 			return err
 		}
@@ -77,26 +77,25 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 		bb.logCountryDBLoaded("initial", countryDB)
 	}
 
+	refreshCtx, stopRefresh := context.WithCancel(ctx.Context)
+	bb.stopRefresh = stopRefresh
 	if time.Duration(bb.WhitelistRefresh) > 0 && (bb.WhitelistFile != "" || bb.WhitelistURL != "") {
-		bb.allowlistStop = make(chan struct{})
 		bb.allowlistDone = make(chan struct{})
-		go bb.runIPListRefreshLoop("allowlist", time.Duration(bb.WhitelistRefresh), bb.allowlistStop, bb.allowlistDone, bb.loadAllowlist, bb.allowlist.Store)
+		go bb.runIPListRefreshLoop(refreshCtx, "allowlist", time.Duration(bb.WhitelistRefresh), bb.allowlistDone, bb.loadAllowlist, bb.allowlist.Store)
 	}
 	if time.Duration(bb.BlacklistRefresh) > 0 && (bb.BlacklistFile != "" || bb.BlacklistURL != "") {
-		bb.blacklistStop = make(chan struct{})
 		bb.blacklistDone = make(chan struct{})
-		go bb.runIPListRefreshLoop("blacklist", time.Duration(bb.BlacklistRefresh), bb.blacklistStop, bb.blacklistDone, bb.loadBlacklist, bb.blacklist.Store)
+		go bb.runIPListRefreshLoop(refreshCtx, "blacklist", time.Duration(bb.BlacklistRefresh), bb.blacklistDone, bb.loadBlacklist, bb.blacklist.Store)
 	}
 	if time.Duration(bb.CountryRefresh) > 0 && bb.CountryURL != "" && bb.hasCountryRules {
-		bb.countryStop = make(chan struct{})
 		bb.countryDone = make(chan struct{})
-		go bb.runCountryRefreshLoop(time.Duration(bb.CountryRefresh), bb.countryStop, bb.countryDone)
+		go bb.runCountryRefreshLoop(refreshCtx, time.Duration(bb.CountryRefresh), bb.countryDone)
 	}
 
 	bb.logger.Info("CaddyProtector-Modul erfolgreich initialisiert",
 		zap.Duration("allow_for", time.Duration(bb.AllowFor)),
 		zap.String("verify_path", bb.VerifyPath),
-		zap.String("cap_api_url", bb.CapAPIURL),
+		zap.String("cap_api_url", redactHeaderURLForLog(bb.CapAPIURL)),
 		zap.String("cap_site_key", bb.CapSiteKey),
 		zap.String("cookie_name", bb.CookieName),
 		zap.String("cookie_path", bb.CookiePath),
@@ -106,15 +105,15 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 		zap.String("cookie_same_site", bb.CookieSameSite),
 		zap.Strings("whitelist_ips", bb.WhitelistIPs),
 		zap.String("whitelist_file", bb.WhitelistFile),
-		zap.String("whitelist_url", bb.WhitelistURL),
+		zap.String("whitelist_url", redactHeaderURLForLog(bb.WhitelistURL)),
 		zap.Duration("whitelist_refresh", time.Duration(bb.WhitelistRefresh)),
 		zap.Strings("whitelist_countries", bb.WhitelistCountries),
 		zap.Strings("blacklist_ips", bb.BlacklistIPs),
 		zap.String("blacklist_file", bb.BlacklistFile),
-		zap.String("blacklist_url", bb.BlacklistURL),
+		zap.String("blacklist_url", redactHeaderURLForLog(bb.BlacklistURL)),
 		zap.Duration("blacklist_refresh", time.Duration(bb.BlacklistRefresh)),
 		zap.Strings("blacklist_countries", bb.BlacklistCountries),
-		zap.String("country_url", bb.CountryURL),
+		zap.String("country_url", redactHeaderURLForLog(bb.CountryURL)),
 		zap.Duration("country_url_refresh", time.Duration(bb.CountryRefresh)),
 	)
 	return nil
@@ -156,7 +155,7 @@ func (bb *CaddyProtector) Validate() error {
 		return fmt.Errorf("cap_secret_key darf nicht leer sein")
 	}
 	if bb.BypassAPIKey != "" && (len(bb.BypassAPIKey) < 32 || strings.TrimSpace(bb.BypassAPIKey) != bb.BypassAPIKey) {
-		return fmt.Errorf("bypass_api_key must contain at least 32 bytes without leading or trailing whitespace")
+		return fmt.Errorf("bypass_api_key muss mindestens 32 Byte lang sein und darf keine führenden oder abschließenden Leerzeichen enthalten")
 	}
 	if err := validateRemoteURL("cap_api_url", bb.CapAPIURL); err != nil {
 		return err

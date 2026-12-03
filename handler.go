@@ -33,7 +33,7 @@ func (bb *CaddyProtector) ServeHTTP(w http.ResponseWriter, r *http.Request, next
 		if r.Method != http.MethodPost {
 			logger.Warn("Verify-Endpunkt wurde mit nicht erlaubter Methode aufgerufen", zap.String("allowed_method", http.MethodPost))
 			w.Header().Set("Allow", http.MethodPost)
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			http.Error(w, "HTTP-Methode nicht erlaubt", http.StatusMethodNotAllowed)
 			return nil
 		}
 		return bb.handleVerify(w, r)
@@ -149,6 +149,9 @@ func redactURLForLog(u *url.URL) string {
 	redacted := *u
 	redacted.RawQuery = ""
 	redacted.ForceQuery = false
+	redacted.User = nil
+	redacted.Fragment = ""
+	redacted.RawFragment = ""
 	return redacted.String()
 }
 
@@ -158,7 +161,7 @@ func redactHeaderURLForLog(raw string) string {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		return shortValue(raw, 128)
+		return "[ungültige URL]"
 	}
 	return redactURLForLog(u)
 }
@@ -166,7 +169,7 @@ func redactHeaderURLForLog(raw string) string {
 func redactPathForLog(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return shortValue(raw, 128)
+		return "[ungültige URL]"
 	}
 	return redactURLForLog(u)
 }

@@ -34,7 +34,7 @@ func TestVerifyCapTokenRejectsCrossOriginRedirectWithoutCredentials(t *testing.T
 	bb := newBaseTestProtector(t, "https://cap.example.com")
 	bb.testOutboundTransport = tlsServerTransport(t, source)
 	ok, err := bb.verifyCapToken(context.Background(), "cap-token")
-	if err == nil || ok || !strings.Contains(err.Error(), "cross-origin redirect") {
+	if err == nil || ok || !strings.Contains(err.Error(), "Weiterleitung zu einer anderen Herkunft") {
 		t.Fatalf("verifyCapToken() = (%t, %v)", ok, err)
 	}
 	if strings.Contains(err.Error(), "cap-secret") || strings.Contains(err.Error(), "cap-token") {
@@ -97,7 +97,7 @@ func TestVerifyCapTokenRejectsHTTPSDowngrade(t *testing.T) {
 	bb := newBaseTestProtector(t, "https://cap.example.com")
 	bb.testOutboundTransport = tlsServerTransport(t, source)
 	ok, err := bb.verifyCapToken(context.Background(), "cap-token")
-	if err == nil || ok || !strings.Contains(err.Error(), "HTTPS redirect to HTTP") {
+	if err == nil || ok || !strings.Contains(err.Error(), "Weiterleitung von HTTPS zu HTTP") {
 		t.Fatalf("verifyCapToken() = (%t, %v)", ok, err)
 	}
 }
@@ -110,7 +110,7 @@ func TestFetchURLBytesRejectsRedirectToNonPublicAddress(t *testing.T) {
 
 	bb := newTestProtector(t)
 	_, err := bb.fetchURLBytes(context.Background(), "whitelist", source.URL)
-	if err == nil || !strings.Contains(err.Error(), "whitelist redirect rejected: redirect target uses a non-public address") {
+	if err == nil || !strings.Contains(err.Error(), "whitelist-Weiterleitung abgelehnt: das Weiterleitungsziel verwendet eine nicht öffentliche Adresse") {
 		t.Fatalf("fetchURLBytes() error = %v", err)
 	}
 }
@@ -127,7 +127,7 @@ func TestProvisionFailsForRejectedInitialSourceRedirect(t *testing.T) {
 	}
 	bb := newTestProtector(t)
 	bb.WhitelistURL = source.URL
-	if err := bb.Provision(ctx); err == nil || !strings.Contains(err.Error(), "whitelist redirect rejected") {
+	if err := bb.Provision(ctx); err == nil || !strings.Contains(err.Error(), "whitelist-Weiterleitung abgelehnt") {
 		t.Fatalf("Provision() error = %v", err)
 	}
 }
@@ -169,7 +169,7 @@ func TestFetchURLBytesRejectsRedirectChainBeyondLimit(t *testing.T) {
 	defer cancel()
 	bb := newTestProtector(t)
 	_, err := bb.fetchURLBytes(ctx, "whitelist", server.URL+"/loop")
-	if err == nil || !strings.Contains(err.Error(), "redirect limit of 3 exceeded") {
+	if err == nil || !strings.Contains(err.Error(), "Weiterleitungslimit von 3 überschritten") {
 		t.Fatalf("fetchURLBytes() error = %v", err)
 	}
 }

@@ -22,7 +22,7 @@ if ! is_infrastructure_failure; then
 	exit 1
 fi
 
-echo "::warning::govulncheck could not reach its vulnerability service; retrying once." >&2
+echo "::warning::govulncheck konnte die Schwachstellendatenbank nicht erreichen; die Prüfung wird einmal wiederholt." >&2
 if run_check; then
 	cat "$output"
 	exit 0
@@ -30,7 +30,7 @@ fi
 
 cat "$output" >&2
 if is_infrastructure_failure; then
-	echo "::warning::govulncheck remains unavailable after one retry; treating this as non-blocking infrastructure failure." >&2
+	echo "::warning::Die Schwachstellendatenbank bleibt nicht erreichbar. Dieser Infrastrukturfehler blockiert den Lauf nicht." >&2
 	exit 0
 fi
 
