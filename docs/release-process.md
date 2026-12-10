@@ -1,6 +1,6 @@
 # Release-Prozess
 
-Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jede Veröffentlichung. Die dort aufgeführten Go- und Caddy-Versionen müssen zu [go.mod](../go.mod), zur Caddy-Version des Integrationstests und zum [CI-Workflow](../.github/workflows/ci.yml) passen.
+Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jede Veröffentlichung. Ersetze `GO_VERSION` durch die tatsächlich geprüfte Go-Version. Die Go- und Caddy-Versionen müssen zu [go.mod](../go.mod), zur Caddy-Version des Integrationstests und zum [CI-Workflow](../.github/workflows/ci.yml) passen.
 
 ## Vor der Veröffentlichung
 
@@ -8,6 +8,12 @@ Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jed
 2. Gleiche die Installationsversion im [README](../README.md#installation) und im [Test für die Release-Vorgaben](../release_contract_test.go) mit dem vorgesehenen Tag ab.
 3. Prüfe den Pull Request und anschließend die genaue Zielrevision auf `main`. Alle CI-Prüfungen müssen erfolgreich sein: Lint, Vet, Tests mit Race-Detector und Mindestabdeckung, Caddy-Integration, Build, Moduldateien und Sicherheitsprüfung.
 4. Wenn sich der Name eines Pflichtchecks ändert, aktualisiere den Eintrag in den aktiven Schutzregeln für `main`, statt die Prüfung abzuschalten. Der Go-Test meldet dauerhaft `Test (ubuntu)`; ein Go-Patch ändert den Checknamen nicht. Wähle den tatsächlich gemeldeten Check und behalte GitHub Actions als Quelle bei.
+
+## Automatisches Zusammenführen
+
+GitHub Actions liest die Go-Version aus `go.mod`. Patchwechsel ändern den Namen der Pflichtprüfung nicht. Der Dependabot-Workflow führt ausschließlich reine Go-Patchupdates aus demselben Repository automatisch zusammen, und zwar nur für den von der vollständigen CI geprüften Commit. Er führt keinen Code aus dem Pull Request aus. Größere Versionssprünge, neue Abhängigkeiten und Workflow-Dateien bleiben manuell. In Pull Requests blockiert auch eine nicht erreichbare Schwachstellendatenbank den Merge nach dem zweiten Prüfversuch.
+
+Ein selbst erstellter Go-Update-PR ist kein Dependabot-PR. Für ihn kann die GitHub-Funktion „Enable auto-merge“ pro Pull Request aktiviert werden; sie umgeht keine Pflichtprüfung.
 
 ## Veröffentlichung
 
