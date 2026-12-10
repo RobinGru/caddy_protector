@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Keep the latest attempt for each PR; main and tag runs stay independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   GOTOOLCHAIN: local
 
@@ -94,6 +99,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          # Let the real Caddy build populate its own cache instead of sharing the faster jobs' key.
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            integration_helpers_test.go
 
       - name: Install xcaddy
         run: |
@@ -101,7 +111,8 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       - name: Run Caddy integration test
-        run: go test -tags=integration -count=1 -v -timeout=5m ./...
+        # The required race job already runs the ordinary Go tests.
+        run: go test -tags=integration -run '^TestCaddyIntegration' -count=1 -v -timeout=5m ./...
 
   build:
     name: Build
