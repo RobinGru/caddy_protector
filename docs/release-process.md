@@ -7,7 +7,7 @@ Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jed
 1. Wähle eine semantische Versionsnummer. Verwende für das Tag das Format `vMAJOR.MINOR.PATCH`. Ein vorhandenes Tag wird nicht wiederverwendet oder verschoben.
 2. Gleiche die Installationsversion im [README](../README.md#installation) und im [Test für die Release-Vorgaben](../release_contract_test.go) mit dem vorgesehenen Tag ab.
 3. Prüfe den Pull Request und anschließend die genaue Zielrevision auf `main`. Alle CI-Prüfungen müssen erfolgreich sein: Lint, Vet, Tests mit Race-Detector und Mindestabdeckung, Caddy-Integration, Build, Moduldateien und Sicherheitsprüfung.
-4. Wenn sich der Name eines Pflichtchecks ändert, aktualisiere den Eintrag in den aktiven Schutzregeln für `main`, statt die Prüfung abzuschalten. Der Go-Test enthält die Matrixversion im Namen. Wähle den tatsächlich gemeldeten Check und behalte GitHub Actions als Quelle bei.
+4. Wenn sich der Name eines Pflichtchecks ändert, aktualisiere den Eintrag in den aktiven Schutzregeln für `main`, statt die Prüfung abzuschalten. Der Go-Test meldet dauerhaft `Test (ubuntu)`; ein Go-Patch ändert den Checknamen nicht. Wähle den tatsächlich gemeldeten Check und behalte GitHub Actions als Quelle bei.
 
 ## Veröffentlichung
 
