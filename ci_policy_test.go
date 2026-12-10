@@ -24,7 +24,7 @@ func TestCIVerificationPolicyAC(t *testing.T) {
 		for _, required := range []string{
 			"name: Lint (golangci-lint)",
 			"name: Vet",
-			"name: Test (ubuntu, ${{ matrix.go }})",
+			"name: Test (ubuntu)",
 			"name: Integration (Caddy)",
 			"name: Build",
 			"name: Mod tidy check",
