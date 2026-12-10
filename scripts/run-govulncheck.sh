@@ -30,6 +30,10 @@ fi
 
 cat "$output" >&2
 if is_infrastructure_failure; then
+	if [ "${GOVULNCHECK_REQUIRED:-false}" = true ]; then
+		echo "::error::Die Schwachstellendatenbank bleibt nicht erreichbar. Für Pull Requests muss die Sicherheitsprüfung erfolgreich sein." >&2
+		exit 1
+	fi
 	echo "::warning::Die Schwachstellendatenbank bleibt nicht erreichbar. Dieser Infrastrukturfehler blockiert den Lauf nicht." >&2
 	exit 0
 fi
