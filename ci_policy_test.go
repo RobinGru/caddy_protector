@@ -25,6 +25,7 @@ func TestCIVerificationPolicyAC(t *testing.T) {
 			"name: Lint (golangci-lint)",
 			"name: Vet",
 			"name: Test (ubuntu)",
+			"go-version-file: go.mod",
 			"name: Integration (Caddy)",
 			"name: Build",
 			"name: Mod tidy check",
@@ -74,10 +75,12 @@ func TestGovulncheckInfrastructurePolicyAC7(t *testing.T) {
 		scenario  string
 		wantError bool
 		wantCalls int
+		required  bool
 	}{
 		{name: "success", scenario: "success", wantCalls: 1},
 		{name: "vulnerability", scenario: "vulnerability", wantError: true, wantCalls: 1},
 		{name: "infrastructure outage", scenario: "outage", wantCalls: 2},
+		{name: "required scan unavailable", scenario: "outage", wantError: true, wantCalls: 2, required: true},
 		{name: "unclassified failure", scenario: "unexpected", wantError: true, wantCalls: 1},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -98,10 +101,14 @@ func TestGovulncheckInfrastructurePolicyAC7(t *testing.T) {
 
 			command := exec.CommandContext(t.Context(), "sh", "scripts/run-govulncheck.sh")
 			command.Env = append(os.Environ(),
+				"GOVULNCHECK_REQUIRED=false",
 				"PATH="+tempDir+string(os.PathListSeparator)+os.Getenv("PATH"),
 				"GOVULNCHECK_CALLS="+callsPath,
 				"GOVULNCHECK_SCENARIO="+testCase.scenario,
 			)
+			if testCase.required {
+				command.Env = append(command.Env, "GOVULNCHECK_REQUIRED=true")
+			}
 			output, err := command.CombinedOutput()
 			if (err != nil) != testCase.wantError {
 				t.Fatalf("run error = %v, want error %t; output: %s", err, testCase.wantError, output)
