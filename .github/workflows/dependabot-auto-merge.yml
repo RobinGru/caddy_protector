@@ -7,29 +7,112 @@ on:
     types:
       - completed
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 jobs:
   merge:
-    name: Merge successful Dependabot update
+    name: Merge verified Dependabot Go patch
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.pull_requests[0].number != null
+      github.event.workflow_run.pull_requests[0].number != null &&
+      github.event.workflow_run.pull_requests[1].number == null
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
     steps:
-      - name: Merge Dependabot pull request
+      # No checkout, cache, artifact, or code from the pull request runs here.
+      - name: Verify author, tested commit, and patch scope
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          CI_HEAD: ${{ github.event.workflow_run.head_sha }}
           REPOSITORY: ${{ github.repository }}
+        shell: bash
         run: |
-          author=$(gh pr view "$PR_NUMBER" --repo "$REPOSITORY" --json author --jq '.author.login')
-          if [ "$author" != "dependabot[bot]" ]; then
-            echo "Skipping non-Dependabot pull request"
+          set -euo pipefail
+
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ || ! "$CI_HEAD" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Skipping: missing pull request number or tested commit."
             exit 0
           fi
 
-          gh pr merge "$PR_NUMBER" --repo "$REPOSITORY" --squash --delete-branch
+          route="repos/$REPOSITORY/pulls/$PR_NUMBER"
+          pr=$(gh api "$route")
+          if ! jq -e --arg repo "$REPOSITORY" --arg sha "$CI_HEAD" '
+            .user.login == "dependabot[bot]" and .user.type == "Bot" and
+            .state == "open" and .draft == false and
+            .base.ref == "main" and .base.repo.full_name == $repo and
+            .head.repo.full_name == $repo and .head.sha == $sha and
+            (.changed_files == 1 or .changed_files == 2)
+          ' <<< "$pr" >/dev/null; then
+            echo "Skipping: pull request is outside the policy or no longer at the tested commit."
+            exit 0
+          fi
+
+          files=$(gh api "$route/files?per_page=3")
+          count=$(jq -r '.changed_files' <<< "$pr")
+          if ! jq -e --argjson count "$count" '
+            length == $count and any(.[]; .filename == "go.mod") and
+            all(.[]; .status == "modified" and (.filename == "go.mod" or .filename == "go.sum"))
+          ' <<< "$files" >/dev/null; then
+            echo "Skipping: only changes to go.mod and optionally go.sum are eligible."
+            exit 0
+          fi
+
+          base=$(jq -er '.base.sha' <<< "$pr")
+          if [[ ! "$base" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Missing base commit." >&2
+            exit 1
+          fi
+
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$REPOSITORY/contents/go.mod?ref=$base" > "$scratch/base.mod"
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$REPOSITORY/contents/go.mod?ref=$CI_HEAD" > "$scratch/head.mod"
+
+          if python3 - "$scratch/base.mod" "$scratch/head.mod" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          go = re.compile(r"(go[ \t]+)([0-9]+)\.([0-9]+)\.([0-9]+)([ \t]*)")
+          dep = re.compile(
+              r"([ \t]*(?:require[ \t]+)?[^ \t]+[ \t]+v)"
+              r"([0-9]+)\.([0-9]+)\.([0-9]+)([ \t]*(?:// indirect)?)"
+          )
+
+          def is_patch(before, after):
+              for pattern in (go, dep):
+                  old, new = pattern.fullmatch(before), pattern.fullmatch(after)
+                  if old and new:
+                      return (
+                          old.group(1, 2, 3, 5) == new.group(1, 2, 3, 5)
+                          and int(new[4]) > int(old[4])
+                      )
+              return False
+
+          before, after = [Path(p).read_text().splitlines() for p in sys.argv[1:]]
+          allowed = (
+              len(before) == len(after)
+              and before != after
+              and all(a == b or is_patch(a, b) for a, b in zip(before, after))
+          )
+          sys.exit(0 if allowed else 2)
+          PY
+          then
+            echo "Patch scope verified."
+          else
+            result=$?
+            if [[ "$result" == 2 ]]; then
+              echo "Skipping: non-patch, prerelease, or structural Go module change."
+              exit 0
+            fi
+            exit "$result"
+          fi
+
+          result=$(gh api --method PUT "$route/merge" -f sha="$CI_HEAD" -f merge_method=squash)
+          jq -e '.merged == true' <<< "$result"
