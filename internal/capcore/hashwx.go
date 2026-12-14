@@ -71,11 +71,23 @@ type hashwxExpectedIn struct {
 	N        json.Number `json:"n"`
 }
 
+// nonNegative converts a validated (New rejects < 1) config int to uint64;
+// negative values cannot occur and map to 0.
+func nonNegative(v int) uint64 {
+	if v < 0 {
+		return 0
+	}
+	return uint64(v)
+}
+
 // perChallengeDifficulty mirrors Math.max(1, Math.round(difficulty / count)).
 // Math.round rounds halves up, i.e. floor(x + 0.5); the quotient of two small
 // integers is exact in float64 at the .5 boundary, so integer math is equal.
 func perChallengeDifficulty(difficulty uint64, count int) uint64 {
-	c := uint64(count)
+	c := nonNegative(count)
+	if c == 0 {
+		return 1
+	}
 	each := (2*difficulty + c) / (2 * c)
 	if each < 1 {
 		return 1
@@ -142,7 +154,7 @@ func (p hashwxProtocol) Mint(env mintEnv) ([]mintedEntry, error) {
 		if err != nil {
 			return nil, err
 		}
-		n := uint64(p.noncesPerHash)
+		n := nonNegative(p.noncesPerHash)
 		out[i] = mintedEntry{
 			Payload: hashwxSpec{C: c, D: each, N: n},
 			Expected: hashwxExpected{
@@ -164,15 +176,28 @@ func hashwxSeed(challenge []byte, block uint64) [32]byte {
 // errInternal marks Hasher failures (not a bad solution).
 var errInternal = errors.New("capcore: hasher failure")
 
+// decodeHashwxExpected parses a stored expected entry; ok is false for
+// malformed input (an invalid solution, not an internal failure).
+func decodeHashwxExpected(raw json.RawMessage) (e hashwxExpectedIn, ok bool) {
+	return e, json.Unmarshal(raw, &e) == nil
+}
+
+// decodeHashwxChallenge decodes the hex challenge; ok is false if it is
+// malformed or has the wrong length.
+func decodeHashwxChallenge(c string) ([]byte, bool) {
+	b, err := hex.DecodeString(c)
+	return b, err == nil && len(c) == hashwxChallengeSize*2
+}
+
 // Verify mirrors verifyHashwxSolution. A (false, nil) result is an invalid
 // solution; a non-nil error is an internal (Hasher) failure.
 func (p hashwxProtocol) Verify(ctx context.Context, expected json.RawMessage, sol Solution) (bool, error) {
-	var e hashwxExpectedIn
-	if err := json.Unmarshal(expected, &e); err != nil {
+	e, ok := decodeHashwxExpected(expected)
+	if !ok {
 		return false, nil
 	}
-	challenge, err := hex.DecodeString(e.C)
-	if err != nil || len(e.C) != hashwxChallengeSize*2 {
+	challenge, ok := decodeHashwxChallenge(e.C)
+	if !ok {
 		return false, nil
 	}
 	n, ok := integerInRange(e.N, 1, maxHashwxNoncesPerHash)

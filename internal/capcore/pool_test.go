@@ -20,7 +20,7 @@ func TestRealPoolMatchesOriginalHashes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close(context.Background())
+	defer func() { _ = pool.Close(context.Background()) }()
 	for _, e := range v.Hashes {
 		var seed [32]byte
 		b, err := hex.DecodeString(e.Seed)
@@ -44,7 +44,7 @@ func TestRealPoolEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close(context.Background())
+	defer func() { _ = pool.Close(context.Background()) }()
 	s := newServer(t, pool, nil, nil) // difficulty 64 -> d = 16 per challenge
 	ch := mustChallenge(t, s, "example.com")
 

@@ -6,10 +6,11 @@ import (
 	"net/netip"
 	"net/url"
 
-	"github.com/RobinGru/caddy_protector/v2/internal/gate"
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 	"go.uber.org/zap"
+
+	"github.com/RobinGru/caddy_protector/v2/internal/gate"
 )
 
 // ServeHTTP prüft den Challenge-Status oder liefert eine Challenge-Seite aus.
@@ -125,14 +126,6 @@ func redactHeaderURLForLog(raw string) string {
 	if raw == "" {
 		return ""
 	}
-	u, err := url.Parse(raw)
-	if err != nil {
-		return "[ungültige URL]"
-	}
-	return redactURLForLog(u)
-}
-
-func redactPathForLog(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return "[ungültige URL]"

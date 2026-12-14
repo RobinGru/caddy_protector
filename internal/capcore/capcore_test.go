@@ -28,8 +28,8 @@ func fixedRand() io.Reader {
 	return bytes.NewReader(b)
 }
 
-func newServer(t testing.TB, h Hasher, store NonceStore, mod func(*Config)) *Server {
-	t.Helper()
+func newServer(tb testing.TB, h Hasher, store NonceStore, mod func(*Config)) *Server {
+	tb.Helper()
 	cfg := Config{Secret: testSecret, Difficulty: 64, Count: 4, NoncesPerHash: 16}
 	if mod != nil {
 		mod(&cfg)
@@ -39,7 +39,7 @@ func newServer(t testing.TB, h Hasher, store NonceStore, mod func(*Config)) *Ser
 	}
 	s, err := New(cfg, h, store)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return s
 }
@@ -52,11 +52,11 @@ func sols(n int, nonce string) []Solution {
 	return out
 }
 
-func mustChallenge(t testing.TB, s *Server, scope string) Challenge {
-	t.Helper()
+func mustChallenge(tb testing.TB, s *Server, scope string) Challenge {
+	tb.Helper()
 	ch, err := s.Challenge(scope, t0)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return ch
 }

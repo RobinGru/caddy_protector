@@ -69,15 +69,15 @@ type vectorFile struct {
 	} `json:"gcm"`
 }
 
-func loadVectors(t testing.TB) vectorFile {
-	t.Helper()
+func loadVectors(tb testing.TB) vectorFile {
+	tb.Helper()
 	data, err := os.ReadFile("testdata/vectors.json")
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	var v vectorFile
 	if err := json.Unmarshal(data, &v); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return v
 }
@@ -95,13 +95,13 @@ func (h tableHasher) Hash(_ context.Context, seed [32]byte, nonce uint64) (uint6
 	return v, nil
 }
 
-func newTableHasher(t testing.TB, v vectorFile) tableHasher {
-	t.Helper()
+func newTableHasher(tb testing.TB, v vectorFile) tableHasher {
+	tb.Helper()
 	h := tableHasher{}
 	for _, e := range v.Hashes {
 		hash, err := strconv.ParseUint(e.Hash, 10, 64)
 		if err != nil {
-			t.Fatal(err)
+			tb.Fatal(err)
 		}
 		h[e.Seed+":"+e.Nonce] = hash
 	}
@@ -256,7 +256,7 @@ func TestGoMintedChallengesForNode(t *testing.T) {
 		{"large_n", "example.com", Config{Difficulty: 32, Count: 2, NoncesPerHash: 1 << 20}},
 	}
 	now := time.Now()
-	var entries []entry
+	entries := make([]entry, 0, len(configs))
 	for _, c := range configs {
 		c.cfg.Secret = secret
 		// Always-valid hasher: only minting and token shape are under test.

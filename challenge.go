@@ -11,10 +11,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/RobinGru/caddy_protector/v2/internal/gate"
-	"github.com/RobinGru/caddy_protector/v2/internal/widget"
 	"github.com/zeebo/blake3"
 	"go.uber.org/zap"
+
+	"github.com/RobinGru/caddy_protector/v2/internal/gate"
+	"github.com/RobinGru/caddy_protector/v2/internal/widget"
 )
 
 func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request) error {

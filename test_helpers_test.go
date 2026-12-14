@@ -68,19 +68,6 @@ func (c *testConn) RemoteAddr() net.Addr               { return &net.TCPAddr{} }
 func (c *testConn) SetDeadline(_ time.Time) error      { return nil }
 func (c *testConn) SetReadDeadline(_ time.Time) error  { return nil }
 func (c *testConn) SetWriteDeadline(_ time.Time) error { return nil }
-func tlsServerTransport(t *testing.T, server *httptest.Server) http.RoundTripper {
-	t.Helper()
-	transport, ok := server.Client().Transport.(*http.Transport)
-	if !ok {
-		t.Fatal("TLS test server did not provide an HTTP transport")
-	}
-	clone := transport.Clone()
-	serverAddress := strings.TrimPrefix(server.URL, "https://")
-	clone.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, network, serverAddress)
-	}
-	return clone
-}
 
 // zeroHasher makes every nonce a valid solution, so flow tests need no solving.
 type zeroHasher struct{}

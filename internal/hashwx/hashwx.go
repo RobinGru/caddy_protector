@@ -113,7 +113,7 @@ func newInstance(ctx context.Context, mod api.Module) (*instance, error) {
 		return nil, fmt.Errorf("%shashwx_alloc: %w", errPrefix, err)
 	}
 	// capjs-core treats ctx <= 0 (as i32) as failure.
-	if int32(res[0]) <= 0 {
+	if api.DecodeI32(res[0]) <= 0 {
 		return nil, errors.New(errPrefix + "hashwx_alloc failed")
 	}
 	inst.ctx = res[0]
@@ -121,7 +121,7 @@ func newInstance(ctx context.Context, mod api.Module) (*instance, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%shashwx_seed: %w", errPrefix, err)
 	}
-	inst.seedPtr = uint32(res[0])
+	inst.seedPtr = api.DecodeU32(res[0])
 	return inst, nil
 }
 

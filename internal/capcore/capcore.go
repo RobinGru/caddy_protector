@@ -365,13 +365,23 @@ func (s *Server) Redeem(ctx context.Context, scope string, req RedeemRequest, no
 // protocol this Server does not run cannot have been minted by it and fails as
 // invalid_solution (upstream does the same for unknown protocols).
 func (s *Server) verifyEntry(ctx context.Context, expected json.RawMessage, sol Solution) (bool, error) {
-	var h expectedHeader
-	if err := json.Unmarshal(expected, &h); err != nil {
+	name, ok := expectedProtocol(expected)
+	if !ok {
 		return false, nil
 	}
-	p, ok := s.byName[h.Protocol]
+	p, ok := s.byName[name]
 	if !ok {
 		return false, nil
 	}
 	return p.Verify(ctx, expected, sol)
+}
+
+// expectedProtocol returns the protocol name of an expected entry; ok is false
+// for malformed input.
+func expectedProtocol(expected json.RawMessage) (name string, ok bool) {
+	var h expectedHeader
+	if json.Unmarshal(expected, &h) != nil {
+		return "", false
+	}
+	return h.Protocol, true
 }

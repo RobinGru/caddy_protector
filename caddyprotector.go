@@ -9,11 +9,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/RobinGru/caddy_protector/v2/internal/gate"
-	"github.com/RobinGru/caddy_protector/v2/internal/hashwx"
 	"github.com/caddyserver/caddy/v2"
 	"github.com/oschwald/maxminddb-golang/v2"
 	"go.uber.org/zap"
+
+	"github.com/RobinGru/caddy_protector/v2/internal/gate"
+	"github.com/RobinGru/caddy_protector/v2/internal/hashwx"
 )
 
 const (

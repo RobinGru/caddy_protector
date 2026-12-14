@@ -19,47 +19,47 @@ type vector struct {
 	Hash  string `json:"hash"`
 }
 
-func loadVectors(t testing.TB) []vector {
-	t.Helper()
+func loadVectors(tb testing.TB) []vector {
+	tb.Helper()
 	data, err := os.ReadFile("testdata/vectors.json")
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	var vs []vector
 	if err := json.Unmarshal(data, &vs); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	if len(vs) < 20 {
-		t.Fatalf("only %d vectors", len(vs))
+		tb.Fatalf("only %d vectors", len(vs))
 	}
 	return vs
 }
 
-func (v vector) parse(t testing.TB) (seed [32]byte, nonce, want uint64) {
-	t.Helper()
+func (v vector) parse(tb testing.TB) (seed [32]byte, nonce, want uint64) {
+	tb.Helper()
 	b, err := hex.DecodeString(v.Seed)
 	if err != nil || len(b) != 32 {
-		t.Fatalf("bad seed %q", v.Seed)
+		tb.Fatalf("bad seed %q", v.Seed)
 	}
 	copy(seed[:], b)
 	nonce, err = strconv.ParseUint(v.Nonce, 10, 64)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	want, err = strconv.ParseUint(v.Hash, 10, 64)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return seed, nonce, want
 }
 
-func newTestPool(t testing.TB, size int) *Pool {
-	t.Helper()
+func newTestPool(tb testing.TB, size int) *Pool {
+	tb.Helper()
 	p, err := NewPool(context.Background(), size)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
-	t.Cleanup(func() { _ = p.Close(context.Background()) })
+	tb.Cleanup(func() { _ = p.Close(context.Background()) })
 	return p
 }
 
