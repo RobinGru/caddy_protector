@@ -60,9 +60,11 @@ node gen-instr-browser.mjs  # -> internal/capcore/testdata/instr-browser-fixture
   verdict; `TestInstrBrowserFixtures` redeems them with Go. The fixtures are
   not deterministic, regenerate only on purpose.
 
-Recorders (browser output is not deterministic, regenerate only on purpose):
+Recorders (browser output is not deterministic, regenerate only on purpose; they
+fail if no browser could be launched):
 
 ```sh
+npx playwright install chromium firefox
 node record-instr.mjs out.json     # real instrumentation results, consumed by gen-detect.mjs / gen-verify.mjs via --record
 node record-behavior.mjs out.json  # real behavior traces, consumed by gen-behavior.mjs via --real
 ```

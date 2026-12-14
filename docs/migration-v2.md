@@ -4,11 +4,7 @@ Version 2 ersetzt die Anbindung an eine externe Cap-Instanz durch ein eingebaute
 
 ## Schritte
 
-1. Baue Caddy mit dem neuen Modulpfad. Exakte Modulversion und geprüfte Caddy-Version stehen in der [Installation](../README.md#installation):
-
-   ```sh
-   xcaddy build <Caddy-Version> --with github.com/RobinGru/caddy_protector/v2@<Modulversion>
-   ```
+1. Baue Caddy mit dem Befehl aus der [Installation](../README.md#installation). Der Modulpfad endet jetzt auf `/v2`; ohne dieses Suffix löst Go `@main` oder `@latest` still auf die letzte v1-Version auf.
 
 2. Entferne `cap_api_url`, `cap_site_key`, `cap_secret_key` und `verify_path` aus Caddyfile und JSON-Konfiguration. Sie werden nicht mehr akzeptiert.
 3. Erzeuge ein neues Geheimnis (`openssl rand -hex 32`) und setze `secret {$CADDY_PROTECTOR_SECRET}`. Das alte `cap_secret_key` ist nicht übertragbar und nicht als `secret` zu verwenden.

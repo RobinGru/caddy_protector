@@ -67,4 +67,8 @@ for (const c of configs) {
     }
   }
 }
+if (results.length === 0) {
+  console.error("no recordings collected; install browsers first: npx playwright install chromium firefox");
+  process.exit(1);
+}
 writeFileSync(process.argv[2], JSON.stringify(results));

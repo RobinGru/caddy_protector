@@ -15,13 +15,16 @@ Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jed
 
 ```sh
 GO_TOOLCHAIN=go$(go mod edit -json | jq -r .Go)
-GOTOOLCHAIN=$GO_TOOLCHAIN go install golang.org/x/vuln/cmd/govulncheck@<Version aus ci.yml>
-GOTOOLCHAIN=$GO_TOOLCHAIN go install github.com/caddyserver/xcaddy/cmd/xcaddy@<Version aus ci.yml>
+GOVULNCHECK_VERSION=$(grep -o 'govulncheck@v[0-9.]*' .github/workflows/ci.yml | head -n1 | cut -d@ -f2)
+XCADDY_VERSION=$(grep -o 'xcaddy@v[0-9.]*' .github/workflows/ci.yml | head -n1 | cut -d@ -f2)
+CADDY_VERSION=$(sed -n 's/^const integrationCaddyVersion = "\(.*\)"/\1/p' integration_helpers_test.go)
+GOTOOLCHAIN=$GO_TOOLCHAIN go install "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION"
+GOTOOLCHAIN=$GO_TOOLCHAIN go install "github.com/caddyserver/xcaddy/cmd/xcaddy@$XCADDY_VERSION"
 export PATH="$(go env GOPATH)/bin:$PATH"
 
-scripts/run-govulncheck.sh                                               # Sicherheitsprüfung
-go test -tags=integration -run '^TestCaddyIntegration' -count=1 ./...    # Caddy-Integration
-xcaddy build <Caddy-Version> --with github.com/RobinGru/caddy_protector/v2=.      # Caddy mit lokalem Modul
+scripts/run-govulncheck.sh                                                   # Sicherheitsprüfung
+go test -tags=integration -run '^TestCaddyIntegration' -count=1 ./...        # Caddy-Integration
+xcaddy build "$CADDY_VERSION" --with github.com/RobinGru/caddy_protector/v2=.  # Caddy mit lokalem Modul
 ```
 
 `scripts/run-govulncheck.sh` verwendet selbst die zu `go.mod` passende Toolchain; `govulncheck` und `jq` müssen im `PATH` liegen. Die Caddy-Version entspricht `integrationCaddyVersion`.

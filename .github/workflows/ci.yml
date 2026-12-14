@@ -48,6 +48,12 @@ jobs:
             exit 1
           fi
 
+      # golangci-lint skips generated files, so run the full vet suite and build explicitly.
+      - name: Vet and build
+        run: |
+          go vet ./...
+          go build ./...
+
   test:
     name: Test (ubuntu)
     runs-on: ubuntu-latest
