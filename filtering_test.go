@@ -8,12 +8,11 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 )
 
-func TestServeChallengeSetsCSPAndCapMarkup(t *testing.T) {
+func TestServeChallengeSetsHeadersAndWidgetMarkup(t *testing.T) {
 	bb := newTestProtector(t)
 	req := newChallengeRequest(http.MethodGet, "http://example.com/protected", "192.0.2.1", "UA")
 	rr := httptest.NewRecorder()
@@ -32,23 +31,19 @@ func TestServeChallengeSetsCSPAndCapMarkup(t *testing.T) {
 	if rr.Header().Get("Pragma") != "no-cache" {
 		t.Fatalf("Pragma = %q", rr.Header().Get("Pragma"))
 	}
-	if got := rr.Header().Get("Content-Security-Policy"); !strings.Contains(got, "cdn.jsdelivr.net") {
+	if got := rr.Header().Get("Content-Security-Policy"); !strings.Contains(got, "script-src 'nonce-") {
 		t.Fatalf("unerwarteter CSP-Header: %s", got)
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "cap-widget") || !strings.Contains(body, bb.capAPIEndpoint()) {
-		t.Fatalf("Challenge-Seite enthaelt kein Cap-Widget: %s", body)
+	if !strings.Contains(body, bb.EndpointPrefix+"widget.js") || !strings.Contains(body, `id="caddy-protector-config"`) {
+		t.Fatalf("Challenge-Seite enthaelt kein Widget: %s", body)
 	}
 }
 
 func TestServeHTTPAllowsVerifiedClientViaCookie(t *testing.T) {
 	bb := newTestProtector(t)
-	rrCookie := httptest.NewRecorder()
-	if err := bb.writeAllowCookie(rrCookie, time.Now()); err != nil {
-		t.Fatalf("writeAllowCookie() error = %v", err)
-	}
 	req := newChallengeRequest(http.MethodGet, "http://example.com/protected", "192.0.2.1", "UA")
-	for _, cookie := range rrCookie.Result().Cookies() {
+	for _, cookie := range grantCookie(t, bb, "192.0.2.1", "UA", "/protected") {
 		req.AddCookie(cookie)
 	}
 	rr := httptest.NewRecorder()
@@ -108,18 +103,15 @@ func TestServeHTTPCountryWhitelistBlocksAllowlistedClientBeforeAllowlist(t *test
 
 func TestServeHTTPCountryWhitelistBlocksVerifiedCookieBeforeCookieCheck(t *testing.T) {
 	bb := newTestProtector(t)
+	cookies := grantCookie(t, bb, "192.0.2.1", "UA", "/protected")
 	bb.WhitelistCountries = []string{"DE"}
 	bb.CountryURL = "http://localhost/dev-country.mmdb"
 	bb.testCountryLookup = func(netip.Addr) (string, bool) { return "US", true }
 	if err := bb.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)
 	}
-	rrCookie := httptest.NewRecorder()
-	if err := bb.writeAllowCookie(rrCookie, time.Now()); err != nil {
-		t.Fatalf("writeAllowCookie() error = %v", err)
-	}
 	req := newChallengeRequest(http.MethodGet, "http://example.com/protected", "192.0.2.1", "UA")
-	for _, cookie := range rrCookie.Result().Cookies() {
+	for _, cookie := range cookies {
 		req.AddCookie(cookie)
 	}
 	rr := newHijackableResponseWriter()
@@ -167,12 +159,12 @@ func TestServeHTTPBlacklistedClientFallsBackToAbortHandlerWithoutHijacker(t *tes
 	t.Fatal("erwarteter Abort blieb aus")
 }
 
-func TestServeHTTPRejectsNonPostVerifyPathBeforeAllowlist(t *testing.T) {
+func TestServeHTTPRejectsGetOnChallengeEndpointBeforeAllowlist(t *testing.T) {
 	bb := newTestProtector(t)
-	req := newChallengeRequest(http.MethodGet, "http://example.com"+bb.VerifyPath, "192.0.2.1", "UA")
+	req := newChallengeRequest(http.MethodGet, "http://example.com"+bb.EndpointPrefix+"challenge", "192.0.2.1", "UA")
 	rr := httptest.NewRecorder()
 	if err := bb.ServeHTTP(rr, req, caddyhttp.HandlerFunc(func(w http.ResponseWriter, r *http.Request) error {
-		t.Fatal("verify request darf nicht weitergereicht werden")
+		t.Fatal("Endpoint-Request darf nicht weitergereicht werden")
 		return nil
 	})); err != nil {
 		t.Fatalf("ServeHTTP() error = %v", err)

@@ -1,0 +1,9 @@
+{
+  "name": "capvectors",
+  "private": true,
+  "type": "module",
+  "description": "Cross-implementation test vector tooling for internal/capcore",
+  "dependencies": {
+    "capjs-core": "0.1.25"
+  }
+}

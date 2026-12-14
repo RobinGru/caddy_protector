@@ -8,7 +8,7 @@
 ## Installation
 
 ```sh
-xcaddy build --with github.com/RobinGru/caddy_protector@vMAJOR.MINOR.PATCH
+xcaddy build --with github.com/RobinGru/caddy_protector/v2@vMAJOR.MINOR.PATCH
 ```
 
 ## Sicherheitsrelevante Änderungen

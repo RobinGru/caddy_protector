@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sicherheitsprüfung</title>
+<link rel="stylesheet" href="{{ .WidgetStyleURL }}">
+</head>
+<body>
+<main class="cp-card">
+<h1>Sicherheitsprüfung</h1>
+<p id="cp-status" class="cp-status" role="status" aria-live="polite">Sicherheitsprüfung läuft …</p>
+<progress id="cp-progress" class="cp-progress" max="100" value="0" aria-label="Fortschritt"></progress>
+<button id="cp-retry" class="cp-retry" type="button" hidden>Erneut versuchen</button>
+<noscript><p>JavaScript ist erforderlich.</p></noscript>
+</main>
+<script type="application/json" id="caddy-protector-config" nonce="{{ .CSPNonce }}">{{ .ConfigJSON }}</script>
+<script type="module" src="{{ .WidgetScriptURL }}" nonce="{{ .CSPNonce }}"></script>
+</body>
+</html>

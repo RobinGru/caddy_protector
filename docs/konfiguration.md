@@ -2,15 +2,17 @@
 
 Für Installation und ein vollständiges Caddyfile siehe [Schnellstart](../README.md#schnellstart). Die folgenden Direktiven gehören in den Block `caddy_protector`.
 
-## Cap und Freigabe-Cookie
+## Geheimnis, Prüfung und Freigabe-Cookie
 
 | Direktive | Bedeutung | Vorgabe |
 | --- | --- | --- |
-| `cap_api_url` | Öffentliche Basis-URL der selbst gehosteten Cap-Instanz. | erforderlich |
-| `cap_site_key` | Öffentlicher Schlüssel der Cap-Instanz. | erforderlich |
-| `cap_secret_key` | Geheimer Schlüssel für die serverseitige Prüfung. Daraus leitet das Modul getrennte Signaturschlüssel für Cookie und Rückkehrzustand ab. | erforderlich |
+| `secret` | Geheimnis mit mindestens 32 Bytes ohne führende oder nachgestellte Leerzeichen. Daraus leitet das Modul getrennte Schlüssel für Challenge-Token, Cookie und Rückkehrzustand ab. | erforderlich |
+| `endpoint_prefix` | Reservierter Pfadpräfix für die Endpunkte des Moduls. Kanonischer lokaler Pfad, der mit `/` beginnt und endet, nicht nur `/`; ohne `//`, `.`- oder `..`-Segmente, `\`, `?`, `#`, `%` und Steuer- oder Leerzeichen. | `/__caddy_protector/` |
+| `difficulty` | Gesamtschwierigkeit der Proof-of-Work-Aufgabe, aufgeteilt auf 4 Teilaufgaben. Bereich 1 bis 1000000000. | `400000` |
+| `challenge_rate_limit` | Anfragen pro Client-IP (IPv6 je /64) und Minute für Challenge und Redeem zusammen. Mindestens 1. | `30` |
 | `allow_for` | Gültigkeit des Freigabe-Cookies in Minuten. | `1800` |
-| `verify_path` | Reservierter Endpunkt für die Verifikation, akzeptiert nur `POST`. | `/__caddy_protector/verify` |
+| `cookie_max_requests_per_minute` | Anfragen pro Cookie und Minute. Mindestens 1. | `600` |
+| `cookie_max_ips` | Verschiedene Client-IPs pro Cookie. Mindestens 1. | `8` |
 | `cookie_name` | Name des Freigabe-Cookies. | `caddy_protector` |
 | `cookie_path` | Pfad des Freigabe-Cookies. | `/` |
 | `cookie_domain` | Optionales `Domain`-Attribut. Ohne Angabe gilt das Cookie nur für den Host, der es setzt. | nicht gesetzt |
@@ -18,9 +20,11 @@ Für Installation und ein vollständiges Caddyfile siehe [Schnellstart](../READM
 | `cookie_http_only` | Setzt das `HttpOnly`-Attribut. | `true` |
 | `cookie_same_site` | `Lax`, `Strict` oder `None`. | `Lax` |
 
-Im Caddyfile sind Zeitwerte positive ganze Minuten, etwa `120` oder `120m`. `verify_path` und `cookie_path` beginnen mit `/`; die beiden Cap-Schlüssel dürfen nicht leer sein. Verwende für `cap_api_url` eine absolute HTTPS-URL. HTTP ist nur für `localhost` oder Loopback-Adressen in lokalen Test- und Entwicklungsumgebungen zulässig.
+Im Caddyfile sind Zeitwerte positive ganze Minuten, etwa `120` oder `120m`. `cookie_path` beginnt mit `/`. Bei Zahlenwerten steht `0` oder eine fehlende Angabe für die Vorgabe; negative Werte werden abgelehnt. Erzeuge das Geheimnis zufällig, etwa mit `openssl rand -hex 32`, und verwende es nicht für `bypass_api_key`. `secret` und `bypass_api_key` dürfen Platzhalter wie `{$VAR}` (beim Laden des Caddyfiles) oder `{env.VAR}` (beim Start) enthalten; bleibt nach dem Ersetzen ein Platzhalter übrig, startet das Modul nicht.
 
-Betreibe den Dienst in der Produktion über HTTPS und lasse `cookie_secure` und `cookie_http_only` aktiviert. Ein gültiges Freigabe-Cookie ermöglicht bis zum Ablauf den Zugriff durch diese Middleware; die Autorisierung des Zieldienstes gilt weiterhin. Wenn du `cap_secret_key` änderst, werden vorhandene Freigabe-Cookies und Rückkehrzustände ungültig.
+Betreibe den Dienst in der Produktion über HTTPS und lasse `cookie_secure` und `cookie_http_only` aktiviert. Ein gültiges Freigabe-Cookie ermöglicht bis zum Ablauf den Zugriff durch diese Middleware; die Autorisierung des Zieldienstes gilt weiterhin. Wenn du `secret` änderst, werden vorhandene Freigabe-Cookies, Challenges und Rückkehrzustände ungültig.
+
+Das Cookie ist an den Host (ohne Port) und den User-Agent gebunden; es gilt auch bei gleichem `secret` nicht auf anderen Hosts. Pro Cookie gelten die Budgets `cookie_max_requests_per_minute` (festes Minutenfenster) und `cookie_max_ips` (IPv6 je /64 gezählt). Gezählt werden nur Anfragen, die über das Cookie freigegeben werden. Wird ein Budget überschritten oder weicht der User-Agent ab, gilt das Cookie als fehlend und die Prüfseite wird erneut ausgeliefert (Protokoll auf Info-Ebene). Die Budgets liegen im Speicher und sind auf 100 000 Cookies begrenzt; ist der Speicher voll, werden neue Cookies nicht verfolgt und die Anfrage wird geprüft.
 
 ## Anfrageregeln, IP- und Länderlisten
 
@@ -38,27 +42,61 @@ Betreibe den Dienst in der Produktion über HTTPS und lasse `cookie_secure` und 
 | `country_url` | URL einer MaxMind-MMDB zur Länderbestimmung. Bei Länderregeln erforderlich. |
 | `country_url_refresh` | Aktualisiert die MMDB in Minuten. Ohne Angabe findet keine periodische Aktualisierung statt. |
 
-Bei den `deny_*`-Direktiven spielt Groß- und Kleinschreibung keine Rolle. Länder werden als ISO-3166-1-Alpha-2-Codes angegeben. Verwende für entfernte Listen und die MMDB eigene vertrauenswürdige HTTPS-Quellen; HTTP ist wie bei Cap nur für lokale Loopback-Tests zulässig. IP-Listen aus Dateien oder von URLs und die MMDB sind jeweils auf 100 MiB pro Quelle begrenzt.
+Bei den `deny_*`-Direktiven spielt Groß- und Kleinschreibung keine Rolle. Länder werden als ISO-3166-1-Alpha-2-Codes angegeben. Verwende für entfernte Listen und die MMDB eigene vertrauenswürdige HTTPS-Quellen; HTTP ist nur für lokale Loopback-Tests zulässig. IP-Listen aus Dateien oder von URLs und die MMDB sind jeweils auf 100 MiB pro Quelle begrenzt.
 
 Wenn Caddy hinter einem Reverse-Proxy, Lastverteiler oder CDN läuft, konfiguriere in Caddy die vertrauenswürdigen Proxys. Deren Weiterleitungsheader bestimmen, welche Client-IP das Modul für IP- und Länderregeln verwendet. Vertraue keinen Headern von unbekannten Proxys.
 
 ## Prüfreihenfolge
 
-1. Der reservierte `verify_path` wird intern verarbeitet und nie an den Zieldienst weitergereicht.
-2. Ein gültiger, ausdrücklich konfigurierter [Backend-Schlüssel](#backend-schlüssel) lässt die Anfrage direkt passieren.
-3. Anfrageregeln, Länderregeln und IP-Sperrliste werden in dieser Reihenfolge geprüft. Verworfen wird ohne reguläre HTTP-Antwort.
+1. Ein gültiger, ausdrücklich konfigurierter [Backend-Schlüssel](#backend-schlüssel) lässt die Anfrage direkt passieren, außer bei Pfaden unter `endpoint_prefix`.
+2. Anfrageregeln, Länderregeln und IP-Sperrliste werden in dieser Reihenfolge geprüft. Verworfen wird ohne reguläre HTTP-Antwort. Gesperrte Clients erreichen auch die Endpunkte nicht.
+3. Pfade unter `endpoint_prefix` werden intern verarbeitet und nie an den Zieldienst weitergereicht.
 4. Eine IP auf der Freigabeliste oder ein gültiges Freigabe-Cookie lässt die Anfrage passieren.
-5. Andernfalls liefert Caddy die Cap-Prüfseite aus. Das Widget sendet das Token und einen signierten Rückkehrzustand an `verify_path`. Nach erfolgreicher Prüfung über `POST <cap_api_url>/<cap_site_key>/siteverify` setzt Caddy das Cookie und liefert den ursprünglichen Zielpfad zurück.
+5. Andernfalls liefert Caddy die Prüfseite aus. Das Widget holt per `POST {prefix}challenge` eine Aufgabe, löst sie in Web-Workern mit HashWX und sendet die Lösung zusammen mit dem signierten Rückkehrzustand per `POST {prefix}redeem`. Bei Erfolg setzt Caddy das Cookie und das Widget lädt den ursprünglichen Zielpfad.
+
+## Endpunkte
+
+Unter `endpoint_prefix` (`{prefix}`) stellt das Modul bereit:
+
+| Endpunkt | Zweck |
+| --- | --- |
+| `POST {prefix}challenge` | Liefert eine Challenge im Cap-Format 2. Der Scope ist der Host der Anfrage. |
+| `POST {prefix}redeem` | Prüft die Lösung (JSON, höchstens 64 KiB) und setzt das Cookie. |
+| `GET`/`HEAD {prefix}widget.js`, weitere Widget-Module und -Stile, `{prefix}hashwx.wasm` | Statische Widget-Assets mit `ETag`. Mit passendem `?v=<Inhaltshash>` ein Jahr `immutable`, sonst `no-cache`. |
+| `GET`/`HEAD {prefix}hashwx.LICENSE.txt` | Lizenzhinweis (LGPL-3.0) und Quellverweis für `hashwx.wasm`. |
+
+`challenge` und `redeem` verlangen `Content-Type: application/json` (sonst `415`) und teilen sich das Ratenlimit `challenge_rate_limit` (Token-Bucket pro IP, IPv6 je /64). Die Tabelle umfasst höchstens 10 000 Clients; ist sie voll, teilen sich neue Clients einen gemeinsamen Bucket mit dem zehnfachen Limit, und das Modul protokolliert höchstens einmal pro Minute eine Warnung. Antworten von `redeem` haben die Form `{"success":false,"reason":"…","retry":true}`:
+
+| Status | Gründe | Verhalten des Widgets |
+| --- | --- | --- |
+| `200` | Erfolg, Cookie gesetzt | lädt `returnTo` |
+| `400` | `missing_token`, `missing_solutions`, `invalid_body`, `missing_state` | Fehler, keine automatische Wiederholung |
+| `403` | `invalid_token`, `scope_mismatch`, `invalid_solution`, `invalid_solutions`, `invalid_state` | „Zugriff verweigert“, keine Wiederholung |
+| `409`, `410` | `already_redeemed`, `expired` (`retry: true`) | höchstens 2 neue Versuche mit neuer Challenge |
+| `410` | `state_expired` (Prüfseite zu lange geöffnet) | lädt die Seite neu |
+| `413` | Body über 64 KiB | Fehler |
+| `429` | `rate_limited` mit `Retry-After` | wartet (höchstens 30 s) und löst dieselbe Lösung erneut ein (zählt zu den 2 Versuchen) |
+| `503` | `nonce_store_full`, `internal_error`, Wartezeit auf das WASM-Modul länger als 5 s; `Retry-After: 5` | wartet (höchstens 30 s) und versucht es mit neuer Challenge erneut (zählt zu den 2 Versuchen) |
+
+Führen innerhalb von 2 Minuten zwei erfolgreiche Einlösungen für dasselbe Ziel wieder zur Prüfseite, etwa weil der Browser das Cookie verwirft, `cookie_path` das Ziel nicht abdeckt oder ein Budget überschritten ist, startet das Widget nicht erneut automatisch und zeigt einen Fehler mit „Erneut versuchen“.
+
+Erfolge werden auf Debug-, Ablehnungen und Ratenlimits auf Info-, technische Fehler auf Error-Ebene protokolliert, mit gekürzter Client-IP (IPv4 /24, IPv6 /48) und ohne Token.
+
+## Reload und mehrere Instanzen
+
+Innerhalb eines Caddy-Prozesses bleibt der Zustand über Konfigurations-Reloads erhalten und wird zwischen Handlern geteilt: Der Replay-Schutz gilt für alle Handler mit demselben `secret`, Ratenlimit und Cookie-Budgets für alle Handler mit gleichem `secret`, `endpoint_prefix` und gleichen Limits. Ändern sich diese Werte, beginnen Ratenlimit und Budgets neu. Das WASM-Modul wird einmal pro Prozess geladen.
+
+Mehrere Caddy-Prozesse hinter einem Lastverteiler teilen diesen Zustand nicht. Sie benötigen dasselbe `secret`, damit Cookies und Challenges überall gültig sind.
 
 ## Backend-Schlüssel
 
-Nur für vertrauenswürdige Serveranwendungen: Die Direktive und das gleichnamige JSON-Feld `bypass_api_key` sind standardmäßig deaktiviert. Konfiguriere bei Bedarf ein eigenes zufälliges Geheimnis mit mindestens 32 Bytes ohne führende oder nachgestellte Leerzeichen. Verwende dafür nicht `cap_secret_key`.
+Nur für vertrauenswürdige Serveranwendungen: Die Direktive und das gleichnamige JSON-Feld `bypass_api_key` sind standardmäßig deaktiviert. Konfiguriere bei Bedarf ein eigenes zufälliges Geheimnis mit mindestens 32 Bytes ohne führende oder nachgestellte Leerzeichen. Verwende dafür nicht `secret`.
 
 ```caddyfile
 bypass_api_key {$CADDY_PROTECTOR_API_KEY}
 ```
 
-Der Schlüssel wird ausschließlich als einzelner `X-API-Key`-Header über HTTPS akzeptiert. Ein gültiger Schlüssel überspringt für diese Anfrage die Anfrageregeln, die Länder- und IP-Prüfung sowie die Cap-Prüfung, setzt aber kein Cookie. Der interne Verifikationsendpunkt bleibt reserviert. Fehlende, falsche oder mehrfache Header führen zur normalen Prüfung.
+Der Schlüssel wird ausschließlich als einzelner `X-API-Key`-Header akzeptiert. Das Modul prüft das Transportprotokoll nicht; sende den Header nur über HTTPS. Ein gültiger Schlüssel überspringt für diese Anfrage die Anfrageregeln, die Länder- und IP-Prüfung sowie die Prüfung, setzt aber kein Cookie. Die Endpunkte unter `endpoint_prefix` bleiben reserviert. Fehlende, falsche oder mehrfache Header führen zur normalen Prüfung.
 
 Der Header wird unverändert an den Zieldienst weitergereicht. Entferne oder maskiere ihn in Zugriffsprotokollen von Caddy, vorgeschalteten Proxys und dem Zieldienst. Halte den Schlüssel serverseitig und verlasse dich weiterhin auf die Authentifizierung und Autorisierung des Zieldienstes. Zum Widerruf ändere den Schlüssel und lade Caddy neu.
 
@@ -69,8 +107,8 @@ Der Header wird unverändert an den Zieldienst weitergereicht. Entferne oder mas
 | `template` | Pfad zu einer eigenen HTML-Vorlage. | eingebautes Template |
 | `disable_csp_header` | Unterdrückt die vom Modul gesetzte Content Security Policy (CSP). Nur verwenden, wenn eine eigene passende CSP gesetzt wird. | deaktiviert |
 
-Die eingebaute Prüfseite startet Cap automatisch mit `widget.solve()`. Sie lädt das Widget von `<cap_api_url>/assets/widget.js` und das WASM-Modul von `<cap_api_url>/assets/cap_wasm_bg.wasm`. Aktiviere dafür bei eigenständig betriebenem Cap den Zugriff auf dessen Ressourcen (`ENABLE_ASSETS_SERVER=true`).
+Die eingebaute Prüfseite startet automatisch und zeigt Fortschritt ohne Checkbox. Sie benötigt JavaScript, WebAssembly, Module-Worker und Cookies; ohne diese zeigt sie eine deutsche Fehlermeldung, einen Fallback gibt es nicht. Alle Skripte, Stile und das WASM-Modul liefert das Modul selbst unter `endpoint_prefix` aus; externe Quellen werden nicht geladen.
 
-Die Standard-CSP nutzt pro Antwort einen einmaligen Wert (Nonce) und berücksichtigt die Quellen, die das Cap-Widget benötigt: den Cap-Server, bei Bedarf `https://cdn.jsdelivr.net` sowie `blob:` für Worker und Frames. Sie erlaubt außerdem die vom Widget benötigte dynamische JavaScript- und WASM-Ausführung und Inline-Stile. Prüfseite und Verifikationsantwort erhalten `Cache-Control: no-store`.
+Die Standard-CSP nutzt pro Antwort einen einmaligen Wert (Nonce): `default-src 'none'; script-src 'nonce-X' 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'nonce-X' 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'`. Prüfseite und Redeem-Antwort erhalten `Cache-Control: no-store`.
 
-Eigene Vorlagen können `.VerifyPath`, `.CapWidgetScript`, `.CapAPIEndpoint`, `.CapWASMURL`, `.ConfigJSON` und `.CSPNonce` verwenden. Prüfe Änderungen an der CSP und der Vorlage mit deiner Cap-Instanz, bevor du sie produktiv einsetzt.
+Eigene Vorlagen können `.CSPNonce`, `.WidgetScriptURL`, `.WidgetStyleURL` und `.ConfigJSON` verwenden. `.ConfigJSON` enthält `endpoint`, `state`, `wasmURL` und optional `workerURL`. Die eingebaute Vorlage ist die Referenz. Prüfe Änderungen an der CSP und der Vorlage, bevor du sie produktiv einsetzt.

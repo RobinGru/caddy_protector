@@ -172,3 +172,61 @@ jobs:
         env:
           GOVULNCHECK_REQUIRED: ${{ github.event_name == 'pull_request' }}
         run: scripts/run-govulncheck.sh
+
+  widget-unit:
+    name: Widget unit tests (Node)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Run widget tests
+        working-directory: internal/widget/jstest
+        run: |
+          npm ci
+          node --test
+
+  e2e:
+    name: E2E (browsers)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Build Caddy with the module
+        run: go build -o e2e/.bin/caddy ./e2e/caddy
+
+      - name: Install Playwright and browsers
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium firefox
+
+      - name: Run browser tests
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Upload Playwright results
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: playwright-results
+          path: e2e/test-results
+          retention-days: 7
+          if-no-files-found: ignore

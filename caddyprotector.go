@@ -12,41 +12,30 @@ import (
 	"github.com/caddyserver/caddy/v2"
 	"github.com/oschwald/maxminddb-golang/v2"
 	"go.uber.org/zap"
+
+	"github.com/RobinGru/caddy_protector/v2/internal/gate"
+	"github.com/RobinGru/caddy_protector/v2/internal/hashwx"
 )
 
 const (
-	defaultVerifyPath            = "/__caddy_protector/verify"
-	defaultAllowFor              = 1800 * time.Minute
-	defaultCookieName            = "caddy_protector"
-	maxVerifyBodyBytes           = 4096
-	maxIPListBytes               = 100 << 20
-	maxCountryDBBytes            = 100 << 20
-	tokenVersion                 = 1
-	returnStateValidFor          = 15 * time.Minute
-	returnStateContext           = "caddy_protector:return_state:v1"
-	cookieMACContext             = "caddy_protector:cookie_mac:v1"
-	configRuleSource             = "config"
-	cspSelfSource                = "'self'"
-	verifyRateLimitBurst         = 15
-	verifyRateLimitRefill        = 3 * time.Second
-	verifyRateLimitEntryLifetime = verifyRateLimitBurst * verifyRateLimitRefill
-	maxVerifyRateLimitEntries    = 10000
+	defaultEndpointPrefix             = "/__caddy_protector/"
+	defaultAllowFor                   = 1800 * time.Minute
+	defaultCookieName                 = "caddy_protector"
+	defaultDifficulty                 = 400000
+	maxDifficulty                     = 1000000000
+	defaultChallengeRateLimit         = 30
+	defaultCookieMaxRequestsPerMinute = 600
+	defaultCookieMaxIPs               = 8
+	maxRateLimitPerMinute             = 1000000
+	minSecretBytes                    = 32
+	maxIPListBytes                    = 100 << 20
+	maxCountryDBBytes                 = 100 << 20
+	returnStateContext                = "caddy_protector:return_state:v1"
+	cookieMACContext                  = "caddy_protector:cookie_mac:v2"
+	capChallengeContext               = "caddy_protector:cap_challenge:v1"
+	configRuleSource                  = "config"
+	cspSelfSource                     = "'self'"
 )
-
-type verifyRequest struct {
-	Token string `json:"token"`
-	State string `json:"state,omitempty"`
-}
-
-type verifyDecodeInfo struct {
-	BodyLength          int
-	OriginalDecodeError string
-}
-
-type verifyRateLimitEntry struct {
-	tokens     int
-	lastRefill time.Time
-}
 
 type ipAllowlist struct {
 	exactIPs map[netip.Addr]struct{}
@@ -79,18 +68,6 @@ type geoIPCountryRecord struct {
 	} `maxminddb:"country"`
 }
 
-type returnStateClaims struct {
-	Version    int    `json:"v"`
-	ReturnPath string `json:"return_to"`
-	ExpiresAt  int64  `json:"exp"`
-}
-
-type allowCookieClaims struct {
-	Version   int   `json:"v"`
-	IssuedAt  int64 `json:"iat"`
-	ExpiresAt int64 `json:"exp"`
-}
-
 // HeaderSubstringRule describes a header name and a substring to deny.
 type HeaderSubstringRule struct {
 	Name   string `json:"name"`
@@ -115,7 +92,7 @@ type requestRuleMatch struct {
 }
 
 // CaddyProtector is a Caddy middleware module that protects requests with a
-// preliminary Cap verification and sets a signed allow cookie after verification.
+// built-in proof-of-work challenge and sets a signed allow cookie after verification.
 type CaddyProtector struct {
 	// TemplatePath is the path to a custom HTML template.
 	TemplatePath string `json:"template,omitempty"`
@@ -126,19 +103,25 @@ type CaddyProtector struct {
 	// AllowFor determines how long a successfully verified client remains allowed.
 	AllowFor caddy.Duration `json:"allow_for,omitempty"`
 
-	// VerifyPath is the internal POST endpoint for verification.
-	VerifyPath string `json:"verify_path,omitempty"`
+	// Secret is the master secret all keys are derived from (>= 32 bytes).
+	Secret string `json:"secret,omitempty"`
 
-	// CapAPIURL is the public base URL of the Cap instance.
-	CapAPIURL string `json:"cap_api_url,omitempty"`
+	// EndpointPrefix is the URL prefix of the challenge endpoints and assets.
+	EndpointPrefix string `json:"endpoint_prefix,omitempty"`
 
-	// CapSiteKey is the site key of the Cap instance.
-	CapSiteKey string `json:"cap_site_key,omitempty"`
+	// Difficulty is the total hashwx difficulty of a challenge.
+	Difficulty uint64 `json:"difficulty,omitempty"`
 
-	// CapSecretKey is the secret key for server-side /siteverify requests.
-	CapSecretKey string `json:"cap_secret_key,omitempty"`
+	// ChallengeRateLimit limits challenge and redeem requests per client IP and minute.
+	ChallengeRateLimit int `json:"challenge_rate_limit,omitempty"`
 
-	// BypassAPIKey allows X-API-Key requests to skip all protection except the verify endpoint.
+	// CookieMaxRequestsPerMinute limits the requests per minute of one allow cookie.
+	CookieMaxRequestsPerMinute int `json:"cookie_max_requests_per_minute,omitempty"`
+
+	// CookieMaxIPs limits the distinct client IPs one allow cookie may be used from.
+	CookieMaxIPs int `json:"cookie_max_ips,omitempty"`
+
+	// BypassAPIKey allows X-API-Key requests to skip all protection.
 	BypassAPIKey string `json:"bypass_api_key,omitempty"`
 
 	// CookieName is the name of the allow cookie.
@@ -223,10 +206,13 @@ type CaddyProtector struct {
 	testOutboundTransport http.RoundTripper
 	returnStateMACKey     []byte
 	cookieMACKey          []byte
+	challengeKey          []byte
+	gate                  *gate.Gate
+	hashPool              *hashwx.Pool // shared, see shared.go
+	nonceKey              string       // key of the shared nonce store, "" if not held
+	stateKey              string       // key of the shared gate state, "" if not held
+	testNow               func() time.Time
 	compiledPathRules     []compiledStringRule
 	compiledQueryRules    []compiledStringRule
 	compiledHeaderRules   []compiledHeaderRule
-	verifyRateLimitMu     sync.Mutex
-	verifyRateLimits      map[netip.Addr]verifyRateLimitEntry
-	testNow               func() time.Time
 }

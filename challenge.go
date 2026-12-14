@@ -10,14 +10,16 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/zeebo/blake3"
 	"go.uber.org/zap"
+
+	"github.com/RobinGru/caddy_protector/v2/internal/gate"
+	"github.com/RobinGru/caddy_protector/v2/internal/widget"
 )
 
 func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request) error {
-	state, err := bb.createReturnState(bb.getOriginalPath(r), time.Now())
+	state, err := bb.gate.NewReturnState(bb.getOriginalPath(r))
 	if err != nil {
 		bb.logger.Error("Return-State konnte nicht erstellt werden", zap.Error(err))
 		http.Error(w, "Challenge-Seite konnte nicht gerendert werden", http.StatusInternalServerError)
@@ -25,8 +27,10 @@ func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request)
 	}
 
 	configJSON, err := json.Marshal(map[string]any{
-		"verifyPath": bb.VerifyPath,
-		"state":      state,
+		"endpoint":  bb.EndpointPrefix,
+		"state":     state,
+		"wasmURL":   bb.gate.AssetURL(gate.WASMName),
+		"workerURL": bb.gate.AssetURL(widget.WorkerName),
 	})
 	if err != nil {
 		bb.logger.Error("Challenge-Konfiguration konnte nicht serialisiert werden", zap.Error(err))
@@ -35,12 +39,11 @@ func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request)
 	}
 
 	data := map[string]any{
-		"VerifyPath":      bb.VerifyPath,
-		"CapWidgetScript": bb.capAssetURL("widget.js"),
-		"CapAPIEndpoint":  bb.capAPIEndpoint(),
-		"CapWASMURL":      bb.capAssetURL("cap_wasm_bg.wasm"),
+		"WidgetScriptURL": bb.gate.AssetURL(widget.ScriptName),
+		"WidgetStyleURL":  bb.gate.AssetURL(widget.StyleName),
 		// configJSON is produced by encoding/json, which escapes HTML-sensitive characters.
 		"ConfigJSON": template.JS(string(configJSON)), // #nosec G203 -- safe JSON for an inline script.
+		"CSPNonce":   "",
 	}
 
 	setNoStoreHeaders(w)
@@ -55,8 +58,7 @@ func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request)
 			return nil
 		}
 		w.Header().Set("Content-Security-Policy", bb.challengePageCSP(cspNonce))
-		// cspNonce is a server-generated base64 value with no HTML-significant characters.
-		data["CSPNonce"] = template.HTMLAttr(cspNonce) // #nosec G203 -- trusted CSP nonce.
+		data["CSPNonce"] = cspNonce
 	}
 
 	var page bytes.Buffer
@@ -72,7 +74,11 @@ func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request)
 
 func (bb *CaddyProtector) loadChallengeTemplate() (*template.Template, error) {
 	if bb.TemplatePath == "" {
-		return template.New("default").Parse(defaultHTML)
+		page, err := widget.Get(widget.TemplateName)
+		if err != nil {
+			return nil, err
+		}
+		return template.New("default").Parse(string(page.Data))
 	}
 
 	bb.logger.Debug("Benutzerdefiniertes Template wird geladen", zap.String("template_path", bb.TemplatePath))
@@ -104,64 +110,6 @@ func generateCSPNonce() (string, error) {
 	return hex.EncodeToString(nonceBytes), nil
 }
 
-func (bb *CaddyProtector) capAPIEndpoint() string {
-	return strings.TrimRight(bb.CapAPIURL, "/") + "/" + strings.Trim(bb.CapSiteKey, "/") + "/"
-}
-
-func (bb *CaddyProtector) capAssetURL(assetName string) string {
-	return strings.TrimRight(bb.CapAPIURL, "/") + "/assets/" + strings.TrimLeft(assetName, "/")
-}
-
-func (bb *CaddyProtector) capSiteVerifyURL() string {
-	return strings.TrimRight(bb.CapAPIURL, "/") + "/" + strings.Trim(bb.CapSiteKey, "/") + "/siteverify"
-}
-
-func (bb *CaddyProtector) challengePageCSP(cspNonce string) string {
-	capOrigin := strings.TrimRight(bb.CapAPIURL, "/")
-	jsDelivrOrigin := "https://cdn.jsdelivr.net"
-
-	scriptSrc := strings.Join([]string{
-		"'nonce-" + cspNonce + "'",
-		"'unsafe-eval'",
-		"'wasm-unsafe-eval'",
-		capOrigin,
-		jsDelivrOrigin,
-	}, " ")
-	styleSrc := strings.Join([]string{
-		"'nonce-" + cspNonce + "'",
-		"'unsafe-inline'",
-	}, " ")
-	connectSrc := strings.Join([]string{
-		cspSelfSource,
-		capOrigin,
-		jsDelivrOrigin,
-	}, " ")
-	workerSrc := strings.Join([]string{
-		cspSelfSource,
-		"blob:",
-		capOrigin,
-		jsDelivrOrigin,
-	}, " ")
-	frameSrc := strings.Join([]string{
-		cspSelfSource,
-		"blob:",
-	}, " ")
-
-	return strings.Join([]string{
-		"default-src 'none'",
-		"script-src " + scriptSrc,
-		"style-src " + styleSrc,
-		"connect-src " + connectSrc,
-		"img-src 'self' data:",
-		"worker-src " + workerSrc,
-		"child-src " + frameSrc,
-		"frame-src " + frameSrc,
-		"base-uri 'none'",
-		"form-action 'self'",
-		"object-src 'none'",
-	}, "; ") + ";"
-}
-
 func setNoStoreHeaders(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
@@ -188,28 +136,6 @@ func writeBlacklistedResponse(w http.ResponseWriter) {
 	panic(http.ErrAbortHandler)
 }
 
-func decodeVerifyRequest(r io.Reader) (verifyRequest, verifyDecodeInfo, error) {
-	body, err := io.ReadAll(r)
-	info := verifyDecodeInfo{
-		BodyLength: len(body),
-	}
-	if err != nil {
-		return verifyRequest{}, info, err
-	}
-
-	var req verifyRequest
-	decoder := json.NewDecoder(bytes.NewReader(body))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&req); err != nil {
-		info.OriginalDecodeError = err.Error()
-		return verifyRequest{}, info, fmt.Errorf("json konnte nicht decodiert werden: %w", err)
-	}
-	if decoder.Decode(&struct{}{}) != io.EOF {
-		return verifyRequest{}, info, fmt.Errorf("json enthält mehrere Werte")
-	}
-	return req, info, nil
-}
-
 func deriveMACKey(context string, secret []byte) []byte {
 	key := make([]byte, 32)
 	blake3.DeriveKey(context, secret, key)
@@ -227,4 +153,18 @@ func parseSameSiteMode(raw string) (http.SameSite, error) {
 	default:
 		return 0, fmt.Errorf("cookie_same_site muss Lax, Strict oder None sein")
 	}
+}
+
+func (bb *CaddyProtector) challengePageCSP(cspNonce string) string {
+	return strings.Join([]string{
+		"default-src 'none'",
+		"script-src 'nonce-" + cspNonce + "' " + cspSelfSource + " 'wasm-unsafe-eval'",
+		"worker-src " + cspSelfSource + " blob:",
+		"connect-src " + cspSelfSource,
+		"style-src 'nonce-" + cspNonce + "' " + cspSelfSource,
+		"img-src " + cspSelfSource + " data:",
+		"base-uri 'none'",
+		"form-action " + cspSelfSource,
+		"object-src 'none'",
+	}, "; ") + ";"
 }

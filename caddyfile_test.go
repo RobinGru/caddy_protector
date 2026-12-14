@@ -12,13 +12,16 @@ import (
 	"github.com/caddyserver/caddy/v2/caddyconfig/httpcaddyfile"
 )
 
-func TestUnmarshalCaddyfileParsesCapConfiguration(t *testing.T) {
+func TestUnmarshalCaddyfileParsesConfiguration(t *testing.T) {
 	input := `
 caddy_protector {
     allow_for 1800
-    cap_api_url https://cap.example.com
-    cap_site_key site-key
-    cap_secret_key secret-key
+    secret 0123456789abcdef0123456789abcdef-secret
+    endpoint_prefix /__cp/
+    difficulty 123456
+    challenge_rate_limit 12
+    cookie_max_requests_per_minute 300
+    cookie_max_ips 4
     bypass_api_key 0123456789abcdef0123456789abcdef
     cookie_name protector
     cookie_path /foo
@@ -26,7 +29,6 @@ caddy_protector {
     cookie_secure false
     cookie_http_only false
     cookie_same_site Strict
-    verify_path /__caddy_protector/verify
     deny_path_prefix /wp-admin
     deny_path_prefix /.git
     deny_query_substring "union select"
@@ -52,11 +54,11 @@ caddy_protector {
 		t.Fatalf("UnmarshalCaddyfile() error = %v", err)
 	}
 
-	if bb.CapAPIURL != "https://cap.example.com" || bb.CapSiteKey != "site-key" || bb.CapSecretKey != "secret-key" {
-		t.Fatalf("Cap config = %q %q %q", bb.CapAPIURL, bb.CapSiteKey, bb.CapSecretKey)
+	if bb.Secret != "0123456789abcdef0123456789abcdef-secret" || bb.EndpointPrefix != "/__cp/" || bb.Difficulty != 123456 {
+		t.Fatalf("Challenge config = %q %q %d", bb.Secret, bb.EndpointPrefix, bb.Difficulty)
 	}
-	if bb.VerifyPath != "/__caddy_protector/verify" {
-		t.Fatalf("VerifyPath = %q", bb.VerifyPath)
+	if bb.ChallengeRateLimit != 12 || bb.CookieMaxRequestsPerMinute != 300 || bb.CookieMaxIPs != 4 {
+		t.Fatalf("Limits = %d %d %d", bb.ChallengeRateLimit, bb.CookieMaxRequestsPerMinute, bb.CookieMaxIPs)
 	}
 	if bb.BypassAPIKey != "0123456789abcdef0123456789abcdef" {
 		t.Fatalf("BypassAPIKey = %q", bb.BypassAPIKey)
@@ -132,9 +134,7 @@ caddy_protector {
     whitelist_refresh 60m
     blacklist_refresh 120m
     country_url_refresh 180m
-    cap_api_url https://cap.example.com
-    cap_site_key site-key
-    cap_secret_key secret-key
+    secret 0123456789abcdef0123456789abcdef-secret
 }
 `
 	var bb CaddyProtector
@@ -159,7 +159,7 @@ func TestUnmarshalCaddyfileRejectsSecondDurations(t *testing.T) {
 	tests := []string{"allow_for", "whitelist_refresh", "blacklist_refresh", "country_url_refresh"}
 	for _, option := range tests {
 		t.Run(option, func(t *testing.T) {
-			input := "caddy_protector {\n\t" + option + " 30s\n\tcap_api_url https://cap.example.com\n\tcap_site_key site-key\n\tcap_secret_key secret-key\n}\n"
+			input := "caddy_protector {\n\t" + option + " 30s\n}\n"
 			var bb CaddyProtector
 			err := bb.UnmarshalCaddyfile(caddyfile.NewTestDispenser(input))
 			if err == nil || !strings.Contains(err.Error(), "Minuten") {
@@ -171,7 +171,8 @@ func TestUnmarshalCaddyfileRejectsSecondDurations(t *testing.T) {
 
 func TestUnmarshalCaddyfileRejectsUnexpectedArgumentCount(t *testing.T) {
 	tests := []string{
-		"caddy_protector {\n\tcap_api_url\n}\n",
+		"caddy_protector {\n\tsecret\n}\n",
+		"caddy_protector {\n\tdifficulty\n}\n",
 		"caddy_protector {\n\tbypass_api_key\n}\n",
 		"caddy_protector {\n\tbypass_api_key first second\n}\n",
 		"caddy_protector {\n\tdisable_csp_header true\n}\n",
@@ -195,15 +196,14 @@ func TestUnmarshalCaddyfileRejectsUnknownOption(t *testing.T) {
 
 func TestCaddyfileAdapterAcceptsImportedSnippet(t *testing.T) {
 	t.Setenv("CADDY_PROTECTOR_API_KEY", "0123456789abcdef0123456789abcdef")
+	t.Setenv("CADDY_PROTECTOR_SECRET", "fedcba9876543210fedcba9876543210-secret")
 	input := `
 (common_protector) {
     caddy_protector {
         allow_for 20
-        cap_api_url https://cap.example.com
-        cap_site_key site-key
-        cap_secret_key secret-key
+        secret {$CADDY_PROTECTOR_SECRET}
         bypass_api_key {$CADDY_PROTECTOR_API_KEY}
-        verify_path /__caddy_protector/verify
+        endpoint_prefix /__caddy_protector/
         whitelist_country AT BE DE NL US
         whitelist_url https://raw.githubusercontent.com/AnTheMaker/GoodBots/main/all.ips
         whitelist_refresh 1440
@@ -226,6 +226,26 @@ example.com {
 	}
 	if !strings.Contains(string(adapted), `"bypass_api_key":"0123456789abcdef0123456789abcdef"`) {
 		t.Fatal("adapted JSON is missing the API key from the environment")
+	}
+	if !strings.Contains(string(adapted), `"secret":"fedcba9876543210fedcba9876543210-secret"`) {
+		t.Fatal("adapted JSON is missing the secret from the environment")
+	}
+}
+
+func TestUnmarshalCaddyfileRejectsRemovedCapOptionsAndBadNumbers(t *testing.T) {
+	for _, option := range []string{"cap_api_url x", "cap_site_key x", "cap_secret_key x", "verify_path /v"} {
+		var bb CaddyProtector
+		err := bb.UnmarshalCaddyfile(caddyfile.NewTestDispenser("caddy_protector {\n\t" + option + "\n}\n"))
+		if err == nil || !strings.Contains(err.Error(), "unbekannte Option") {
+			t.Fatalf("%s: Fehler = %v", option, err)
+		}
+	}
+	for _, option := range []string{"difficulty abc", "difficulty -1", "challenge_rate_limit x", "cookie_max_ips 1.5", "cookie_max_requests_per_minute x"} {
+		var bb CaddyProtector
+		err := bb.UnmarshalCaddyfile(caddyfile.NewTestDispenser("caddy_protector {\n\t" + option + "\n}\n"))
+		if err == nil || !strings.Contains(err.Error(), "ungültiger") {
+			t.Fatalf("%s: Fehler = %v", option, err)
+		}
 	}
 }
 

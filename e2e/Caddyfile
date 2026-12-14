@@ -1,0 +1,17 @@
+{
+	auto_https off
+	admin off
+	log {
+		level ERROR
+	}
+}
+
+http://[::1]:18080 {
+	caddy_protector {
+		secret e2e-secret-0123456789abcdef0123456789abcdef
+		difficulty 2000
+		challenge_rate_limit 1000
+		cookie_secure false
+	}
+	respond "protected ok"
+}

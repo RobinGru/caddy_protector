@@ -11,13 +11,15 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 	"go.uber.org/zap/zaptest"
+
+	"github.com/RobinGru/caddy_protector/v2/internal/capcore"
+	"github.com/RobinGru/caddy_protector/v2/internal/gate/gatetest"
 )
 
 type hijackableResponseWriter struct {
@@ -66,105 +68,82 @@ func (c *testConn) RemoteAddr() net.Addr               { return &net.TCPAddr{} }
 func (c *testConn) SetDeadline(_ time.Time) error      { return nil }
 func (c *testConn) SetReadDeadline(_ time.Time) error  { return nil }
 func (c *testConn) SetWriteDeadline(_ time.Time) error { return nil }
+
+// zeroHasher makes every nonce a valid solution, so flow tests need no solving.
+type zeroHasher struct{}
+
+func (zeroHasher) Hash(context.Context, [32]byte, uint64) (uint64, error) { return 0, nil }
+
+const testSecret = "0123456789abcdef0123456789abcdef-test"
+
 func newTestProtector(t *testing.T) *CaddyProtector {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/site-key/siteverify" {
-			t.Fatalf("unerwarteter Pfad: %s", r.URL.Path)
-		}
-		var payload map[string]string
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-			t.Fatalf("decode error: %v", err)
-		}
-		if payload["secret"] != "cap-secret" || payload["response"] == "" {
-			t.Fatalf("unerwartetes payload: %#v", payload)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"success":true}`))
-	}))
-	t.Cleanup(server.Close)
-	return newBaseTestProtector(t, server.URL)
-}
-
-func newTestProtectorWithVerifyResponse(t *testing.T, status int, body string) *CaddyProtector {
-	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_, _ = w.Write([]byte(body))
-	}))
-	t.Cleanup(server.Close)
-	return newBaseTestProtector(t, server.URL)
-}
-
-func newRecordingTestProtector(t *testing.T, status int, body string) (*CaddyProtector, *atomic.Int32) {
-	t.Helper()
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_, _ = w.Write([]byte(body))
-	}))
-	t.Cleanup(server.Close)
-	return newBaseTestProtector(t, server.URL), &calls
-}
-
-func tlsServerTransport(t *testing.T, server *httptest.Server) http.RoundTripper {
-	t.Helper()
-	transport, ok := server.Client().Transport.(*http.Transport)
-	if !ok {
-		t.Fatal("TLS test server did not provide an HTTP transport")
-	}
-	clone := transport.Clone()
-	serverAddress := strings.TrimPrefix(server.URL, "https://")
-	clone.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, network, serverAddress)
-	}
-	return clone
-}
-
-func newBaseTestProtector(t *testing.T, capURL string) *CaddyProtector {
-	t.Helper()
 	bb := &CaddyProtector{
-		AllowFor:       caddy.Duration(defaultAllowFor),
-		VerifyPath:     defaultVerifyPath,
-		CapAPIURL:      capURL,
-		CapSiteKey:     "site-key",
-		CapSecretKey:   "cap-secret",
-		CookieName:     defaultCookieName,
-		CookiePath:     "/",
-		CookieSecure:   boolPtr(true),
-		CookieHTTPOnly: boolPtr(true),
-		CookieSameSite: "Lax",
-		logger:         zaptest.NewLogger(t),
+		AllowFor:                   caddy.Duration(defaultAllowFor),
+		EndpointPrefix:             defaultEndpointPrefix,
+		Secret:                     testSecret,
+		Difficulty:                 40,
+		ChallengeRateLimit:         defaultChallengeRateLimit,
+		CookieMaxRequestsPerMinute: defaultCookieMaxRequestsPerMinute,
+		CookieMaxIPs:               defaultCookieMaxIPs,
+		CookieName:                 defaultCookieName,
+		CookiePath:                 "/",
+		CookieSecure:               boolPtr(true),
+		CookieHTTPOnly:             boolPtr(true),
+		CookieSameSite:             "Lax",
+		logger:                     zaptest.NewLogger(t),
 	}
 	if err := bb.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)
 	}
+	if err := bb.buildGate(zeroHasher{}); err != nil {
+		t.Fatalf("buildGate() error = %v", err)
+	}
+	t.Cleanup(func() { _ = bb.Cleanup() }) // releases the shared state between tests
 	bb.allowlist.Store(&ipAllowlist{exactIPs: make(map[netip.Addr]struct{})})
 	bb.blacklist.Store(&ipAllowlist{exactIPs: make(map[netip.Addr]struct{})})
 	return bb
 }
 
-func mustReturnState(t *testing.T, bb *CaddyProtector, returnPath string) string {
+// grantCookie runs the built-in flow (challenge, solve, redeem) against bb and
+// returns the allow cookies of the redeem response.
+func grantCookie(t *testing.T, bb *CaddyProtector, clientIP, userAgent, returnPath string) []*http.Cookie {
 	t.Helper()
-	state, err := bb.createReturnState(returnPath, time.Now())
-	if err != nil {
-		t.Fatalf("createReturnState() error = %v", err)
+	next := caddyhttp.HandlerFunc(func(http.ResponseWriter, *http.Request) error {
+		t.Fatal("endpoint request must not reach upstream")
+		return nil
+	})
+	post := func(name string, body []byte) *httptest.ResponseRecorder {
+		req := newChallengeRequest(http.MethodPost, "http://example.com"+bb.EndpointPrefix+name, clientIP, userAgent)
+		req.Body = io.NopCloser(bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		if err := bb.ServeHTTP(rr, req, next); err != nil {
+			t.Fatalf("ServeHTTP() error = %v", err)
+		}
+		return rr
 	}
-	return state
-}
-
-func verifyRequestFor(t *testing.T, bb *CaddyProtector, token string) *http.Request {
-	t.Helper()
-	body, err := json.Marshal(verifyRequest{Token: token, State: mustReturnState(t, bb, "/protected?x=1")})
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
+	rr := post("challenge", []byte(`{}`))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("challenge status = %d: %s", rr.Code, rr.Body)
 	}
-	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, defaultVerifyPath, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	return req
+	var ch capcore.Challenge
+	if err := json.Unmarshal(rr.Body.Bytes(), &ch); err != nil {
+		t.Fatalf("challenge JSON: %v", err)
+	}
+	sols, err := gatetest.Solve(t.Context(), zeroHasher{}, ch)
+	if err != nil {
+		t.Fatalf("Solve() error = %v", err)
+	}
+	state, err := bb.gate.NewReturnState(returnPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr = post("redeem", gatetest.RedeemBody(ch.Token, sols, state))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("redeem status = %d: %s", rr.Code, rr.Body)
+	}
+	return rr.Result().Cookies()
 }
 
 func newChallengeRequest(method, rawURL, clientIP, userAgent string) *http.Request {

@@ -1,0 +1,42 @@
+// Rendering only: owns all DOM access of the challenge page (ids from
+// challenge_template.html). German texts live here.
+
+export const TEXTS = {
+  solving: "Sicherheitsprüfung läuft …",
+  redeeming: "Weiterleitung …",
+  retrying: "Neuer Versuch …",
+  waiting: "Bitte einen Moment warten …",
+  denied: "Zugriff verweigert.",
+  failed: "Die Sicherheitsprüfung ist fehlgeschlagen.",
+  noCookies: "Cookies sind erforderlich.",
+  unsupported: "Dieser Browser wird nicht unterstützt.",
+  badConfig: "Die Seite ist fehlerhaft konfiguriert.",
+};
+
+export function createUI(doc) {
+  const byId = (id) => doc.getElementById(id);
+  const statusEl = byId("cp-status");
+  const barEl = byId("cp-progress");
+  const retryEl = byId("cp-retry");
+  const root = doc.documentElement;
+
+  return {
+    status(text) { statusEl.textContent = text; },
+    progress(fraction) { barEl.value = Math.round(fraction * 100); },
+    // Back to the running state (also used before each automatic retry).
+    reset() {
+      root.classList.remove("cp-failed");
+      barEl.hidden = false;
+      retryEl.hidden = true;
+      barEl.value = 0;
+    },
+    fail(text, canRetry) {
+      root.classList.add("cp-failed");
+      barEl.hidden = true;
+      statusEl.textContent = text;
+      retryEl.hidden = !canRetry;
+      if (canRetry) retryEl.focus();
+    },
+    onRetryClick(fn) { retryEl.addEventListener("click", fn); },
+  };
+}

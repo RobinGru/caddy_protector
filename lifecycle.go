@@ -51,6 +51,5 @@ func (bb *CaddyProtector) Cleanup() error {
 		bb.countryDone = nil
 	}
 	bb.setCountryDB(nil)
-	bb.resetVerifyRateLimits()
-	return nil
+	return bb.releaseShared()
 }

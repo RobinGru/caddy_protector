@@ -2,7 +2,9 @@ package caddyprotector
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path"
 	"strings"
 	"time"
 
@@ -25,8 +27,20 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 	if bb.AllowFor == 0 {
 		bb.AllowFor = caddy.Duration(defaultAllowFor)
 	}
-	if bb.VerifyPath == "" {
-		bb.VerifyPath = defaultVerifyPath
+	if bb.EndpointPrefix == "" {
+		bb.EndpointPrefix = defaultEndpointPrefix
+	}
+	if bb.Difficulty == 0 {
+		bb.Difficulty = defaultDifficulty
+	}
+	if bb.ChallengeRateLimit == 0 {
+		bb.ChallengeRateLimit = defaultChallengeRateLimit
+	}
+	if bb.CookieMaxRequestsPerMinute == 0 {
+		bb.CookieMaxRequestsPerMinute = defaultCookieMaxRequestsPerMinute
+	}
+	if bb.CookieMaxIPs == 0 {
+		bb.CookieMaxIPs = defaultCookieMaxIPs
 	}
 	if bb.CookieName == "" {
 		bb.CookieName = defaultCookieName
@@ -43,10 +57,14 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 	if bb.CookieSameSite == "" {
 		bb.CookieSameSite = "Lax"
 	}
+	// Resolve runtime placeholders such as {env.NAME}; unresolved ones are
+	// rejected by Validate.
+	repl := caddy.NewReplacer()
+	bb.Secret = repl.ReplaceKnown(bb.Secret, "")
+	bb.BypassAPIKey = repl.ReplaceKnown(bb.BypassAPIKey, "")
 	if err := bb.Validate(); err != nil {
 		return err
 	}
-	bb.resetVerifyRateLimits()
 
 	challengeTemplate, err := bb.loadChallengeTemplate()
 	if err != nil {
@@ -77,6 +95,10 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 		bb.logCountryDBLoaded("initial", countryDB)
 	}
 
+	if err := bb.startGate(); err != nil {
+		return err
+	}
+
 	refreshCtx, stopRefresh := context.WithCancel(ctx.Context)
 	bb.stopRefresh = stopRefresh
 	if time.Duration(bb.WhitelistRefresh) > 0 && (bb.WhitelistFile != "" || bb.WhitelistURL != "") {
@@ -94,9 +116,11 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 
 	bb.logger.Info("CaddyProtector-Modul erfolgreich initialisiert",
 		zap.Duration("allow_for", time.Duration(bb.AllowFor)),
-		zap.String("verify_path", bb.VerifyPath),
-		zap.String("cap_api_url", redactHeaderURLForLog(bb.CapAPIURL)),
-		zap.String("cap_site_key", bb.CapSiteKey),
+		zap.String("endpoint_prefix", bb.EndpointPrefix),
+		zap.Uint64("difficulty", bb.Difficulty),
+		zap.Int("challenge_rate_limit", bb.ChallengeRateLimit),
+		zap.Int("cookie_max_requests_per_minute", bb.CookieMaxRequestsPerMinute),
+		zap.Int("cookie_max_ips", bb.CookieMaxIPs),
 		zap.String("cookie_name", bb.CookieName),
 		zap.String("cookie_path", bb.CookiePath),
 		zap.String("cookie_domain", bb.CookieDomain),
@@ -148,24 +172,37 @@ func (bb *CaddyProtector) Validate() error {
 	if time.Duration(bb.AllowFor) <= 0 {
 		return fmt.Errorf("allow_for muss größer als 0 sein")
 	}
-	if strings.TrimSpace(bb.CapSiteKey) == "" {
-		return fmt.Errorf("cap_site_key darf nicht leer sein")
+	if len(bb.Secret) < minSecretBytes || strings.TrimSpace(bb.Secret) != bb.Secret {
+		return fmt.Errorf("secret muss mindestens %d Byte lang sein und darf keine führenden oder abschließenden Leerzeichen enthalten", minSecretBytes)
 	}
-	if strings.TrimSpace(bb.CapSecretKey) == "" {
-		return fmt.Errorf("cap_secret_key darf nicht leer sein")
+	if hasPlaceholder(bb.Secret) {
+		return fmt.Errorf("secret enthält einen nicht aufgelösten Platzhalter ({...})")
+	}
+	if hasPlaceholder(bb.BypassAPIKey) {
+		return fmt.Errorf("bypass_api_key enthält einen nicht aufgelösten Platzhalter ({...})")
 	}
 	if bb.BypassAPIKey != "" && (len(bb.BypassAPIKey) < 32 || strings.TrimSpace(bb.BypassAPIKey) != bb.BypassAPIKey) {
 		return fmt.Errorf("bypass_api_key muss mindestens 32 Byte lang sein und darf keine führenden oder abschließenden Leerzeichen enthalten")
 	}
-	if err := validateRemoteURL("cap_api_url", bb.CapAPIURL); err != nil {
+	if err := validateEndpointPrefix(bb.EndpointPrefix); err != nil {
 		return err
 	}
-	secretMaterial := []byte(bb.CapSecretKey)
+	if bb.Difficulty < 1 || bb.Difficulty > maxDifficulty {
+		return fmt.Errorf("difficulty muss zwischen 1 und %d liegen", maxDifficulty)
+	}
+	if bb.ChallengeRateLimit < 1 || bb.ChallengeRateLimit > maxRateLimitPerMinute {
+		return fmt.Errorf("challenge_rate_limit muss zwischen 1 und %d liegen", maxRateLimitPerMinute)
+	}
+	if bb.CookieMaxRequestsPerMinute < 1 {
+		return fmt.Errorf("cookie_max_requests_per_minute muss mindestens 1 sein")
+	}
+	if bb.CookieMaxIPs < 1 {
+		return fmt.Errorf("cookie_max_ips muss mindestens 1 sein")
+	}
+	secretMaterial := []byte(bb.Secret)
 	bb.returnStateMACKey = deriveMACKey(returnStateContext, secretMaterial)
 	bb.cookieMACKey = deriveMACKey(cookieMACContext, secretMaterial)
-	if bb.VerifyPath == "" || bb.VerifyPath[0] != '/' {
-		return fmt.Errorf("verify_path muss mit '/' beginnen")
-	}
+	bb.challengeKey = deriveMACKey(capChallengeContext, secretMaterial)
 	if bb.CookieName == "" {
 		return fmt.Errorf("cookie_name darf nicht leer sein")
 	}
@@ -177,6 +214,31 @@ func (bb *CaddyProtector) Validate() error {
 	}
 	if err := bb.compileRequestRules(); err != nil {
 		return err
+	}
+	return nil
+}
+
+// hasPlaceholder reports leftover "{...}" placeholder syntax.
+func hasPlaceholder(v string) bool {
+	open := strings.IndexByte(v, '{')
+	return open >= 0 && strings.IndexByte(v[open:], '}') >= 0
+}
+
+// validateEndpointPrefix requires a canonical local absolute path below "/":
+// it starts and ends with "/", has no empty, "." or ".." segments and only
+// printable ASCII without '\\', '?', '#' or '%'.
+func validateEndpointPrefix(prefix string) error {
+	const msg = "endpoint_prefix muss ein kanonischer lokaler Pfad sein: mit '/' beginnen und enden, nicht nur '/', ohne '//', '.'- oder '..'-Segmente und ohne Leerzeichen, Steuerzeichen oder die Zeichen \\ ? # %"
+	if len(prefix) < 2 || prefix[0] != '/' || prefix[len(prefix)-1] != '/' {
+		return errors.New(msg)
+	}
+	for i := 0; i < len(prefix); i++ {
+		if c := prefix[i]; c <= ' ' || c >= 0x7f || strings.IndexByte(`\?#%`, c) >= 0 {
+			return errors.New(msg)
+		}
+	}
+	if path.Clean(prefix)+"/" != prefix {
+		return errors.New(msg)
 	}
 	return nil
 }

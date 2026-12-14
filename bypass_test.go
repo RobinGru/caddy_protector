@@ -27,7 +27,7 @@ func TestValidateBypassAPIKey(t *testing.T) {
 		{name: "trailing whitespace", key: strings.Repeat("a", 32) + "\n", wantErr: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			bb := newBaseTestProtector(t, "http://localhost")
+			bb := newTestProtector(t)
 			bb.BypassAPIKey = tt.key
 			err := bb.Validate()
 			if (err != nil) != tt.wantErr {
@@ -66,7 +66,7 @@ func TestServeHTTPAPIKeyBypass(t *testing.T) {
 		{name: "disabled with empty key", method: http.MethodGet, headers: []string{""}, disabled: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			bb := newBaseTestProtector(t, "http://localhost")
+			bb := newTestProtector(t)
 			if !tt.disabled {
 				bb.BypassAPIKey = key
 			}
@@ -106,7 +106,7 @@ func TestServeHTTPAPIKeyBypass(t *testing.T) {
 }
 
 func TestServeHTTPAPIKeyBypassesFilters(t *testing.T) {
-	bb := newBaseTestProtector(t, "http://localhost")
+	bb := newTestProtector(t)
 	bb.BypassAPIKey = "0123456789abcdef0123456789abcdef"
 	bb.DenyPathPrefixes = []string{"/blocked"}
 	bb.DenyQuerySubstrings = []string{"blocked"}
@@ -133,16 +133,16 @@ func TestServeHTTPAPIKeyBypassesFilters(t *testing.T) {
 	}
 }
 
-func TestServeHTTPAPIKeyPreservesVerifyEndpoint(t *testing.T) {
+func TestServeHTTPAPIKeyPreservesChallengeEndpoint(t *testing.T) {
 	for _, method := range []string{http.MethodGet, http.MethodPost} {
 		t.Run(method, func(t *testing.T) {
-			bb := newBaseTestProtector(t, "http://localhost")
+			bb := newTestProtector(t)
 			bb.BypassAPIKey = "0123456789abcdef0123456789abcdef"
-			req := newChallengeRequest(method, "http://example.com"+bb.VerifyPath, "192.0.2.1", "UA")
+			req := newChallengeRequest(method, "http://example.com"+bb.EndpointPrefix+"challenge", "192.0.2.1", "UA")
 			req.Header.Set("X-API-Key", bb.BypassAPIKey)
 			rr := httptest.NewRecorder()
 			err := bb.ServeHTTP(rr, req, caddyhttp.HandlerFunc(func(http.ResponseWriter, *http.Request) error {
-				t.Fatal("verify endpoint must not reach upstream")
+				t.Fatal("challenge endpoint must not reach upstream")
 				return nil
 			}))
 			wantStatus := http.StatusMethodNotAllowed
