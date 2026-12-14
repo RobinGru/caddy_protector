@@ -7,7 +7,7 @@ PATH="$(go env GOROOT)/bin:$(go env GOPATH)/bin:$PATH"
 export PATH
 for tool in govulncheck jq; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
-		echo "::error::$tool fehlt. Siehe docs/release-process.md (Sicherheitsprüfung lokal ausführen)." >&2
+		echo "::error::$tool fehlt. Siehe docs/release-process.md (Lokale Prüfungen)." >&2
 		exit 1
 	fi
 done
