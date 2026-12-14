@@ -100,6 +100,10 @@ type CaddyProtector struct {
 	// DisableCSPHeader disables the CSP header set by CaddyProtector.
 	DisableCSPHeader bool `json:"disable_csp_header,omitempty"`
 
+	// BlockAutomatedBrowsers rejects clients whose instrumentation detected an
+	// automated browser (403). Off, detections are only logged.
+	BlockAutomatedBrowsers bool `json:"block_automated_browsers,omitempty"`
+
 	// AllowFor determines how long a successfully verified client remains allowed.
 	AllowFor caddy.Duration `json:"allow_for,omitempty"`
 
@@ -212,6 +216,7 @@ type CaddyProtector struct {
 	nonceKey              string       // key of the shared nonce store, "" if not held
 	stateKey              string       // key of the shared gate state, "" if not held
 	testNow               func() time.Time
+	testNoInstrumentation bool // tests only: flow tests solve hashwx in Go and cannot run the browser script
 	compiledPathRules     []compiledStringRule
 	compiledQueryRules    []compiledStringRule
 	compiledHeaderRules   []compiledHeaderRule

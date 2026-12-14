@@ -8,7 +8,11 @@ Dieses Projekt enthält folgende Drittkomponenten:
    https://github.com/tiagozip/cap (Copyright 2025 Tiago, Apache License 2.0).
    Challenge- und Token-Format sind byte-kompatibel zum Original; die
    Portierung nach Go ist eine Änderung des Originals. Der Cap-Quellbaum
-   enthält keine NOTICE-Datei.
+   enthält keine NOTICE-Datei. Die Skriptvorlagen der Instrumentation
+   (internal/capcore/instr_templates.go) und das Signal-Bundle
+   (internal/capcore/instr_signals.js.txt) sind unverändert aus capjs-core
+   0.1.25 übernommen; die Quellen des Bundles sind im npm-Paket nicht
+   enthalten.
 
 2. third_party/hashwx/hashwx.wasm
    Unveränderte Kopie von tevador/hashwx

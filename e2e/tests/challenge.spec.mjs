@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { BLOCKING_URL } from "../playwright.config.mjs";
 
 const PROTECTED = "/some/path?a=1&b=two";
 const REDEEM = "**/__caddy_protector/redeem";
@@ -7,10 +8,20 @@ const CHALLENGE = "**/__caddy_protector/challenge";
 const challengeVisible = (page) => expect(page.locator("#cp-status")).toBeVisible();
 
 test("happy path: solve, redirect with query, cookie, no second challenge", async ({ page, context }) => {
+  let redeemBody;
+  page.on("request", (r) => r.url().endsWith("/__caddy_protector/redeem") && (redeemBody = r.postDataJSON()));
   await page.goto(PROTECTED);
   await page.waitForURL("**/some/path?a=1&b=two");
   await expect(page.locator("body")).toHaveText("protected ok");
   expect((await context.cookies()).map((c) => c.name)).toContain("caddy_protector");
+
+  // hashwx solutions plus exactly one instrumentation result {instr: {i, state, d}}.
+  const instr = redeemBody.solutions.filter((s) => s.instr);
+  expect(redeemBody.solutions.length).toBeGreaterThan(1);
+  expect(instr).toHaveLength(1);
+  expect(redeemBody.solutions.at(-1)).toBe(instr[0]);
+  expect(Object.keys(instr[0].instr).sort()).toEqual(["d", "i", "state"]);
+  expect(redeemBody.solutions.filter((s) => s.nonce !== undefined)).toHaveLength(redeemBody.solutions.length - 1);
 
   let challengeRequests = 0;
   page.on("request", (r) => r.url().endsWith("/__caddy_protector/challenge") && challengeRequests++);
@@ -22,10 +33,21 @@ test("happy path: solve, redirect with query, cookie, no second challenge", asyn
 test("default CSP: no violations while solving", async ({ page, context }) => {
   await page.addInitScript(() => {
     document.addEventListener("securitypolicyviolation", (e) =>
-      console.error(`CSPVIOLATION ${e.violatedDirective} ${e.blockedURI}`));
+      console.error(`CSPVIOLATION ${location.href}|${e.sourceFile}|${e.violatedDirective}|${e.blockedURI}`));
   });
+  // Only the instrumentation probe may hit the eval restriction: it runs in the
+  // about:srcdoc iframe and is expected to be blocked from eval / new Function.
+  const evalFromProbe = /eval|function/i;
   const consoleCsp = [];
-  page.on("console", (m) => /content.security.policy|CSPVIOLATION/i.test(m.text()) && consoleCsp.push(m.text()));
+  page.on("console", (m) => {
+    const text = m.text();
+    if (!/content.security.policy|CSPVIOLATION/i.test(text)) return;
+    const [href, , directive, blocked] = text.startsWith("CSPVIOLATION ") ? text.slice(13).split("|") : [];
+    const probe = href !== undefined
+      ? href === "about:srcdoc" && /^script-src/.test(directive) && blocked === "eval"
+      : m.location().url === "about:srcdoc" && evalFromProbe.test(text);
+    if (!probe) consoleCsp.push(text);
+  });
 
   const response = await page.goto(PROTECTED);
   expect(response.headers()["content-security-policy"]).toContain("script-src 'nonce-");
@@ -125,4 +147,14 @@ test("cookies disabled: message, no challenge request", async ({ page }) => {
   await expect(page.locator("#cp-status")).toContainText("Cookies sind erforderlich.");
   await page.waitForTimeout(500);
   expect(challenges).toBe(0);
+});
+
+test("block_automated_browsers: Playwright is detected and rejected", async ({ page, context }) => {
+  const redeem = page.waitForResponse((r) => r.url().endsWith("/__caddy_protector/redeem"));
+  await page.goto(`${BLOCKING_URL}${PROTECTED}`);
+  const response = await redeem;
+  expect(response.status()).toBe(403);
+  expect((await response.json()).reason).toBe("instr_automated_browser");
+  await expect(page.locator("#cp-status")).toContainText("Zugriff verweigert");
+  expect((await context.cookies()).map((c) => c.name)).not.toContain("caddy_protector");
 });

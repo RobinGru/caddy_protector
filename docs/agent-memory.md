@@ -18,3 +18,7 @@ GitHub kann sowohl klassische Branch-Schutzregeln als auch den separaten Regelsa
 - Go-`encoding/json` ordnet Feldnamen ohne Beachtung der Groß-/Kleinschreibung zu, JavaScript nicht. `capcore` dekodiert Redeem-Körper deshalb über `map[string]json.RawMessage`, um das Verhalten des Originals zu treffen.
 - Das Widget besteht aus nativen ES-Modulen ohne Build-Schritt. Alle `.js`- und `.css`-Dateien müssen daher unter `endpoint_prefix` ausgeliefert werden, nicht nur der Einstiegspunkt.
 - Die Lizenzhinweise der Drittkomponenten stehen ausschließlich in `NOTICE`.
+- Instrumentation: Skriptvorlagen und Signal-Bundle werden aus `capjs-core` 0.1.25 generiert (`tools/capvectors/gen-templates.mjs`), nicht von Hand geändert. Gleichheit mit dem Original wird über einen gemeinsamen Zufallsstrom am entpackten Skript geprüft, nicht an den Deflate-Bytes (Go und Node komprimieren unterschiedlich).
+- Kanonisches JSON der Instrumentation muss `JSON.stringify` exakt nachbilden (ganzzahlige Schlüssel zuerst, UTF-16-Sortierung, ECMAScript-Zahlenformat); dafür nie `encoding/json` verwenden.
+- Playwright-Browser werden immer als automatisiert erkannt (`webdriver_true`, Chromium zusätzlich `cdp_trap`). Ein erfolgreicher Durchlauf mit `block_automated_browsers` ist nur mit Chrome mit sichtbarem Fenster nachweisbar.
+- Unter WSL mit `networkingMode=mirrored` und Firewall laufen Verbindungen auf geschlossene IPv4-Loopback-Ports etwa 2 min in einen Timeout; IPv6 `[::1]` wird sofort abgewiesen. Deshalb laufen die E2E-Tests auf `[::1]`.

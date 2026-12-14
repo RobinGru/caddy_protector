@@ -26,7 +26,8 @@ function start() {
     console.error(err);
     return ui.fail(TEXTS.badConfig, false);
   }
-  if (typeof WebAssembly !== "object" || typeof Worker !== "function") {
+  if (typeof WebAssembly !== "object" || typeof Worker !== "function" ||
+      typeof DecompressionStream !== "function") {
     return ui.fail(TEXTS.unsupported, false);
   }
 

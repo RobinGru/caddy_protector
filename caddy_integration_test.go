@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -61,17 +62,20 @@ func TestCaddyIntegration(t *testing.T) {
 	}
 	readIntegrationBody(t, wasm)
 
+	// The Go solver cannot run the instrumentation script: hashwx alone must be
+	// rejected. The accepted full flow is covered by the browser e2e tests.
 	verifyResponse := solveAndRedeem(t, client, baseURL, config)
-	defer verifyResponse.Body.Close()
-	if verifyResponse.StatusCode != http.StatusOK {
-		t.Fatalf("redeem status = %d", verifyResponse.StatusCode)
+	verifyBody := readIntegrationBody(t, verifyResponse)
+	if verifyResponse.StatusCode != http.StatusForbidden || !strings.Contains(verifyBody, "instr_missing") {
+		t.Fatalf("redeem without instrumentation = %d %s, want 403 instr_missing", verifyResponse.StatusCode, verifyBody)
 	}
-	if len(verifyResponse.Cookies()) == 0 {
-		t.Fatal("redeem did not set an allow cookie")
+	if len(verifyResponse.Cookies()) != 0 {
+		t.Fatal("rejected redeem set a cookie")
 	}
 	if upstream.Count() != 0 {
 		t.Fatalf("upstream received redeem request")
 	}
+	mintIntegrationCookie(t, client, baseURL)
 
 	allowed := getIntegrationResponse(t, client, protectedURL)
 	if allowed.StatusCode != http.StatusOK || readIntegrationBody(t, allowed) != "upstream" {

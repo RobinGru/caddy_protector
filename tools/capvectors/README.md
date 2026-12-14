@@ -31,3 +31,42 @@ node check-go.mjs go-challenges.json
 `check-go.mjs` solves every Go-minted challenge with the original implementation and
 runs it through the original `validateChallenge` (success, replay, wrong scope,
 wrong secret). Do not commit `go-challenges.json`.
+
+## Instrumentation (stage 2)
+
+Dev dependencies: `playwright-core` (pinned, browsers are taken from
+`~/.cache/ms-playwright`, nothing is downloaded) and `acorn` (reads the upstream
+source). All scripts need `npm ci --ignore-scripts` first.
+
+```sh
+node gen-templates.mjs      # -> internal/capcore/instr_templates.go, instr_signals.js.txt (needs gofmt in PATH)
+node gen-instr-diff.mjs     # -> internal/capcore/testdata/instr-gen-golden.json
+node gen-instr-browser.mjs  # -> internal/capcore/testdata/instr-browser-fixtures.json (Chromium + Firefox)
+```
+
+- `gen-templates.mjs` evaluates the constants and cooked template literals of
+  capjs-core's `instrumentation.js`/`signals.js` into Go. Re-run it only for a
+  new capjs-core version; `--list` prints the template index `instr_gen.go`
+  refers to.
+- `gen-instr-diff.mjs` runs the original `generateInstrumentation` (level 2)
+  with `Math.random`, `crypto.randomBytes`/`randomInt` and `Date.now` replaced by
+  a seeded stream (SplitMix64, same code as `streamRand` in
+  `instr_gen_test.go`). `TestGenerateInstrMatchesOriginal` feeds the stream to
+  the Go generator and requires the same inflated script, binding and number of
+  random draws.
+- `gen-instr-browser.mjs` solves original-minted challenges in real browsers
+  (`browser.mjs` copies the widget's iframe handshake) and records the original
+  verdict; `TestInstrBrowserFixtures` redeems them with Go. The fixtures are
+  not deterministic, regenerate only on purpose.
+
+Go-minted challenges, real browsers, original `validateChallenge`:
+
+```sh
+CAPCORE_GO_INSTR_OUT=$PWD/go-instr.json \
+  go test -count=1 -run TestGoMintedInstrumentationForNode ../../internal/capcore/
+node check-go-instr.mjs go-instr.json
+```
+
+Playwright's headless browsers announce themselves, so with
+`blockAutomatedBrowsers` on the script answers `{blocked:true}`; the check
+expects exactly that path. Do not commit `go-instr.json`.

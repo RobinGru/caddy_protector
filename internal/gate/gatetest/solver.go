@@ -16,14 +16,20 @@ import (
 )
 
 // Solution is one element of the redeem body's "solutions" array.
+// Instrumentation entries cannot be solved without a browser and stay empty
+// ({}), which the server rejects as instr_missing.
 type Solution struct {
-	Nonce string `json:"nonce"`
+	Nonce string `json:"nonce,omitempty"`
 }
 
-// Solve finds a nonce for every sub-challenge of ch.
+// Solve finds a nonce for every hashwx sub-challenge of ch.
 func Solve(ctx context.Context, h capcore.Hasher, ch capcore.Challenge) ([]Solution, error) {
 	solutions := make([]Solution, 0, len(ch.Challenges))
 	for i, spec := range ch.Challenges {
+		if spec.Protocol == "instrumentation" {
+			solutions = append(solutions, Solution{})
+			continue
+		}
 		raw, err := json.Marshal(spec.Payload)
 		if err != nil {
 			return nil, err

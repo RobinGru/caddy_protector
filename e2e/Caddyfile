@@ -15,3 +15,15 @@ http://[::1]:18080 {
 	}
 	respond "protected ok"
 }
+
+# Same module with automation blocking: Playwright is detected as automated.
+http://[::1]:18081 {
+	caddy_protector {
+		secret e2e-secret-0123456789abcdef0123456789abcdef
+		difficulty 2000
+		challenge_rate_limit 1000
+		cookie_secure false
+		block_automated_browsers
+	}
+	respond "protected ok"
+}

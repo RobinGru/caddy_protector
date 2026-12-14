@@ -50,6 +50,21 @@ func (bb *CaddyProtector) parseCaddyfileDirective(d *caddyfile.Dispenser) error 
 		}
 		bb.DisableCSPHeader = true
 		return nil
+	case "block_automated_browsers":
+		switch d.CountRemainingArgs() {
+		case 0:
+			bb.BlockAutomatedBrowsers = true
+		case 1:
+			d.NextArg()
+			value, err := strconv.ParseBool(d.Val())
+			if err != nil {
+				return d.Errf("ungültiger block_automated_browsers-Wert: %v", err)
+			}
+			bb.BlockAutomatedBrowsers = value
+		default:
+			return d.ArgErr()
+		}
+		return nil
 	case "whitelist_country", "blacklist_country":
 		args := d.RemainingArgs()
 		if len(args) == 0 {

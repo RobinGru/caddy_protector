@@ -13,6 +13,7 @@ Für Installation und ein vollständiges Caddyfile siehe [Schnellstart](../READM
 | `allow_for` | Gültigkeit des Freigabe-Cookies in Minuten. | `1800` |
 | `cookie_max_requests_per_minute` | Anfragen pro Cookie und Minute. Mindestens 1. | `600` |
 | `cookie_max_ips` | Verschiedene Client-IPs pro Cookie. Mindestens 1. | `8` |
+| `block_automated_browsers` | Lehnt Einlösungen ab, wenn die Instrumentation einen automatisierten Browser erkennt (etwa WebDriver, Headless, CDP). Ohne die Option werden erkannte Merkmale nur protokolliert. | aus |
 | `cookie_name` | Name des Freigabe-Cookies. | `caddy_protector` |
 | `cookie_path` | Pfad des Freigabe-Cookies. | `/` |
 | `cookie_domain` | Optionales `Domain`-Attribut. Ohne Angabe gilt das Cookie nur für den Host, der es setzt. | nicht gesetzt |
@@ -52,7 +53,7 @@ Wenn Caddy hinter einem Reverse-Proxy, Lastverteiler oder CDN läuft, konfigurie
 2. Anfrageregeln, Länderregeln und IP-Sperrliste werden in dieser Reihenfolge geprüft. Verworfen wird ohne reguläre HTTP-Antwort. Gesperrte Clients erreichen auch die Endpunkte nicht.
 3. Pfade unter `endpoint_prefix` werden intern verarbeitet und nie an den Zieldienst weitergereicht.
 4. Eine IP auf der Freigabeliste oder ein gültiges Freigabe-Cookie lässt die Anfrage passieren.
-5. Andernfalls liefert Caddy die Prüfseite aus. Das Widget holt per `POST {prefix}challenge` eine Aufgabe, löst sie in Web-Workern mit HashWX und sendet die Lösung zusammen mit dem signierten Rückkehrzustand per `POST {prefix}redeem`. Bei Erfolg setzt Caddy das Cookie und das Widget lädt den ursprünglichen Zielpfad.
+5. Andernfalls liefert Caddy die Prüfseite aus. Das Widget holt per `POST {prefix}challenge` eine Aufgabe, löst sie in Web-Workern mit HashWX, führt parallel das mitgelieferte Instrumentation-Skript in einem unsichtbaren iframe aus und sendet beide Ergebnisse zusammen mit dem signierten Rückkehrzustand per `POST {prefix}redeem`. Bei Erfolg setzt Caddy das Cookie und das Widget lädt den ursprünglichen Zielpfad.
 
 ## Endpunkte
 
@@ -61,7 +62,7 @@ Unter `endpoint_prefix` (`{prefix}`) stellt das Modul bereit:
 | Endpunkt | Zweck |
 | --- | --- |
 | `POST {prefix}challenge` | Liefert eine Challenge im Cap-Format 2. Der Scope ist der Host der Anfrage. |
-| `POST {prefix}redeem` | Prüft die Lösung (JSON, höchstens 64 KiB) und setzt das Cookie. |
+| `POST {prefix}redeem` | Prüft die Lösung (JSON, höchstens 256 KiB) und setzt das Cookie. |
 | `GET`/`HEAD {prefix}widget.js`, weitere Widget-Module und -Stile, `{prefix}hashwx.wasm` | Statische Widget-Assets mit `ETag`. Mit passendem `?v=<Inhaltshash>` ein Jahr `immutable`, sonst `no-cache`. |
 | `GET`/`HEAD {prefix}hashwx.LICENSE.txt` | Lizenzhinweis (LGPL-3.0) und Quellverweis für `hashwx.wasm`. |
 
@@ -71,16 +72,17 @@ Unter `endpoint_prefix` (`{prefix}`) stellt das Modul bereit:
 | --- | --- | --- |
 | `200` | Erfolg, Cookie gesetzt | lädt `returnTo` |
 | `400` | `missing_token`, `missing_solutions`, `invalid_body`, `missing_state` | Fehler, keine automatische Wiederholung |
-| `403` | `invalid_token`, `scope_mismatch`, `invalid_solution`, `invalid_solutions`, `invalid_state` | „Zugriff verweigert“, keine Wiederholung |
+| `403` | `invalid_token`, `scope_mismatch`, `invalid_solution`, `invalid_solutions`, `invalid_state` sowie alle `instr_*`-Gründe außer den unten genannten (fehlendes, gescheitertes oder manipuliertes Instrumentation-Ergebnis; mit `block_automated_browsers` auch `instr_automated_browser`) | „Zugriff verweigert“, keine Wiederholung |
 | `409`, `410` | `already_redeemed`, `expired` (`retry: true`) | höchstens 2 neue Versuche mit neuer Challenge |
 | `410` | `state_expired` (Prüfseite zu lange geöffnet) | lädt die Seite neu |
-| `413` | Body über 64 KiB | Fehler |
+| `410` | `instr_timeout`, `instr_stale` (`retry: true`) | höchstens 2 neue Versuche mit neuer Challenge |
+| `413` | Body über 256 KiB | Fehler |
 | `429` | `rate_limited` mit `Retry-After` | wartet (höchstens 30 s) und löst dieselbe Lösung erneut ein (zählt zu den 2 Versuchen) |
 | `503` | `nonce_store_full`, `internal_error`, Wartezeit auf das WASM-Modul länger als 5 s; `Retry-After: 5` | wartet (höchstens 30 s) und versucht es mit neuer Challenge erneut (zählt zu den 2 Versuchen) |
 
 Führen innerhalb von 2 Minuten zwei erfolgreiche Einlösungen für dasselbe Ziel wieder zur Prüfseite, etwa weil der Browser das Cookie verwirft, `cookie_path` das Ziel nicht abdeckt oder ein Budget überschritten ist, startet das Widget nicht erneut automatisch und zeigt einen Fehler mit „Erneut versuchen“.
 
-Erfolge werden auf Debug-, Ablehnungen und Ratenlimits auf Info-, technische Fehler auf Error-Ebene protokolliert, mit gekürzter Client-IP (IPv4 /24, IPv6 /48) und ohne Token.
+Erfolge werden auf Debug-, Ablehnungen und Ratenlimits auf Info-, technische Fehler auf Error-Ebene protokolliert, mit gekürzter Client-IP (IPv4 /24, IPv6 /48) und ohne Token. Erfolge mit erkannten Automatisierungsmerkmalen werden auf Info-Ebene protokolliert; sie und Ablehnungen enthalten dann `risk_flags` und `blocked_by`.
 
 ## Reload und mehrere Instanzen
 
@@ -109,6 +111,6 @@ Der Header wird unverändert an den Zieldienst weitergereicht. Entferne oder mas
 
 Die eingebaute Prüfseite startet automatisch und zeigt Fortschritt ohne Checkbox. Sie benötigt JavaScript, WebAssembly, Module-Worker und Cookies; ohne diese zeigt sie eine deutsche Fehlermeldung, einen Fallback gibt es nicht. Alle Skripte, Stile und das WASM-Modul liefert das Modul selbst unter `endpoint_prefix` aus; externe Quellen werden nicht geladen.
 
-Die Standard-CSP nutzt pro Antwort einen einmaligen Wert (Nonce): `default-src 'none'; script-src 'nonce-X' 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'nonce-X' 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'`. Prüfseite und Redeem-Antwort erhalten `Cache-Control: no-store`.
+Die Standard-CSP nutzt pro Antwort einen einmaligen Wert (Nonce): `default-src 'none'; script-src 'nonce-X' 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'nonce-X' 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'`. Prüfseite und Redeem-Antwort erhalten `Cache-Control: no-store`. Das Instrumentation-Skript prüft absichtlich, ob `eval` erlaubt ist; Browser melden dafür eine CSP-Verletzung aus `about:srcdoc`. Das ist erwartet und führt nur zum Merkmal `csp_eval_blocked`.
 
 Eigene Vorlagen können `.CSPNonce`, `.WidgetScriptURL`, `.WidgetStyleURL` und `.ConfigJSON` verwenden. `.ConfigJSON` enthält `endpoint`, `state`, `wasmURL` und optional `workerURL`. Die eingebaute Vorlage ist die Referenz. Prüfe Änderungen an der CSP und der Vorlage, bevor du sie produktiv einsetzt.

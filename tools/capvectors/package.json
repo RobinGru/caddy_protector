@@ -5,5 +5,9 @@
   "description": "Cross-implementation test vector tooling for internal/capcore",
   "dependencies": {
     "capjs-core": "0.1.25"
+  },
+  "devDependencies": {
+    "acorn": "8.15.0",
+    "playwright-core": "1.66.0"
   }
 }

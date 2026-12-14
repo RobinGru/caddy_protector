@@ -4,6 +4,8 @@ import { defineConfig } from "@playwright/test";
 // closed IPv4 loopback port time out (~2 min) instead of being refused, which
 // stalls Playwright's pre-start port check.
 export const BASE_URL = "http://[::1]:18080";
+// Second site of the same Caddy process, with block_automated_browsers.
+export const BLOCKING_URL = "http://[::1]:18081";
 
 export default defineConfig({
   testDir: "./tests",
@@ -19,6 +21,7 @@ export default defineConfig({
   webServer: {
     // Binary is built beforehand: go build -o e2e/.bin/caddy ./e2e/caddy
     command: "./.bin/caddy run --config Caddyfile --adapter caddyfile",
+    // Both listeners are up when the Caddy process runs, one check suffices.
     url: `${BASE_URL}/__caddy_protector/widget.js`,
     // widget.js answers 200 without a cookie; the root URL would serve the challenge page.
     reuseExistingServer: false,
