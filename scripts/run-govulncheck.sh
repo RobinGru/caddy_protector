@@ -1,6 +1,17 @@
 #!/bin/sh
 set -eu
 
+# govulncheck ruft `go list` auf; lokal kann `go` auf PATH ein älteres Go sein, das erst per
+# Toolchain-Wechsel die Version aus go.mod startet. Die gewählte Toolchain direkt verwenden.
+PATH="$(go env GOROOT)/bin:$(go env GOPATH)/bin:$PATH"
+export PATH
+for tool in govulncheck jq; do
+	if ! command -v "$tool" >/dev/null 2>&1; then
+		echo "::error::$tool fehlt. Siehe docs/release-process.md (Sicherheitsprüfung lokal ausführen)." >&2
+		exit 1
+	fi
+done
+
 exceptions_file="$(dirname "$0")/govulncheck-exceptions.txt"
 output=$(mktemp)
 errors=$(mktemp)

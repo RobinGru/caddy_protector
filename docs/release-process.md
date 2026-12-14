@@ -9,7 +9,20 @@ Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jed
 3. Prüfe den Pull Request und anschließend die genaue Zielrevision auf `main`. Alle CI-Prüfungen müssen erfolgreich sein: Lint, Vet, Tests mit Race-Detector und Mindestabdeckung, Caddy-Integration, Build, Moduldateien, Sicherheitsprüfung, Widget-Unit-Tests (`Widget unit tests (Node)`) und Browser-Tests (`E2E (browsers)`).
 4. Wenn sich der Name eines Pflichtchecks ändert, aktualisiere den Eintrag in den aktiven Schutzregeln für `main`, statt die Prüfung abzuschalten. Der Go-Test meldet dauerhaft `Test (ubuntu)`; ein Go-Patch ändert den Checknamen nicht. Wähle den tatsächlich gemeldeten Check und behalte GitHub Actions als Quelle bei.
 
-## Befristete Ausnahmen der Sicherheitsprüfung
+## Sicherheitsprüfung
+
+### Sicherheitsprüfung lokal ausführen
+
+Voraussetzungen sind `jq` und ein `govulncheck`, das mit der Go-Version aus `go.mod` gebaut ist; mit einem älteren Go gebaut, scheitert es an der Standardbibliothek. Die `govulncheck`-Version entspricht der im [CI-Workflow](../.github/workflows/ci.yml):
+
+```sh
+GOTOOLCHAIN=go$(go mod edit -json | jq -r .Go) go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+scripts/run-govulncheck.sh
+```
+
+Das Skript verwendet selbst die zu `go.mod` passende Toolchain und `$(go env GOPATH)/bin`.
+
+### Befristete Ausnahmen
 
 `scripts/run-govulncheck.sh` wertet die JSON-Ausgabe von `govulncheck` aus und lässt nur Schwachstellen durch, die in [`scripts/govulncheck-exceptions.txt`](../scripts/govulncheck-exceptions.txt) mit ID, Ablaufdatum und Grund eingetragen sind. Die eingetragenen Advisories haben keine korrigierte Version und stammen aus Caddy selbst (`caddypki` → `smallstep/certificates` → `go-jose/v3`). Sie erscheinen als `::warning::`; jede andere ID und jede Ausnahme nach ihrem Ablaufdatum lässt die Prüfung fehlschlagen. Entferne einen Eintrag, sobald ein Caddy-Update die Abhängigkeit behebt, und verlängere ihn nur nach erneuter Entscheidung des Maintainers.
 
