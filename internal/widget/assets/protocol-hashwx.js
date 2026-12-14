@@ -7,16 +7,16 @@ import { createPool } from "./pool.js";
 
 const MAX_WORKERS = 8;
 
-async function loadWasm(url) {
+async function loadWasm(url, signal) {
   if (WebAssembly.compileStreaming) {
     try {
-      return await WebAssembly.compileStreaming(fetch(url, { credentials: "same-origin" }));
+      return await WebAssembly.compileStreaming(fetch(url, { credentials: "same-origin", signal }));
     } catch (err) {
       // Typically a wrong MIME type; retry with the plain bytes below.
       console.warn("compileStreaming failed, falling back:", err);
     }
   }
-  const res = await fetch(url, { credentials: "same-origin" });
+  const res = await fetch(url, { credentials: "same-origin", signal });
   if (!res.ok) throw new ChallengeError("retryable", `wasm http ${res.status}`);
   return WebAssembly.compile(await res.arrayBuffer());
 }
@@ -33,7 +33,7 @@ export const hashwx = {
     }
     let module;
     try {
-      module = await loadWasm(env.config.wasmURL);
+      module = await loadWasm(env.config.wasmURL, env.signal);
     } catch (err) {
       if (err instanceof ChallengeError) throw err;
       throw new ChallengeError("retryable", `wasm: ${err.message}`);

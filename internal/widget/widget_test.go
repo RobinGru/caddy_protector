@@ -50,13 +50,14 @@ func TestTemplateRenders(t *testing.T) {
 		"CSPNonce":        "N0NCE",
 		"WidgetScriptURL": "/p/widget.js?v=1",
 		"WidgetStyleURL":  "/p/widget.css?v=1",
+		"LicenseURL":      "/p/hashwx.LICENSE.txt",
 		"ConfigJSON":      template.JS(`{"endpoint":"/p/"}`),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	out := sb.String()
-	for _, want := range []string{`nonce="N0NCE"`, `/p/widget.js?v=1`, `{"endpoint":"/p/"}`} {
+	for _, want := range []string{`nonce="N0NCE"`, `/p/widget.js?v=1`, `<link rel="license" href="/p/hashwx.LICENSE.txt">`, `{"endpoint":"/p/"}`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q", want)
 		}

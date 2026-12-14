@@ -39,8 +39,7 @@ func isJSONContentType(contentType string) bool {
 }
 
 func (g *Gate) handleChallenge(w http.ResponseWriter, r *http.Request, _ netip.Addr) {
-	_, _ = io.Copy(io.Discard, io.LimitReader(r.Body, maxRedeemBodyBytes))
-	ch, err := g.core.Challenge(Scope(r), g.now())
+	ch, err := g.core.Challenge(g.challengeScope(r), g.now())
 	if err != nil {
 		g.logger.Error("Challenge konnte nicht erzeugt werden", zap.Error(err))
 		writeJSON(w, http.StatusInternalServerError, apiError{Reason: "internal_error", Retry: true})
@@ -114,6 +113,10 @@ func (g *Gate) handleRedeem(w http.ResponseWriter, r *http.Request, addr netip.A
 		return
 	}
 	req, err := capcore.DecodeRedeemRequest(body)
+	if errors.Is(err, capcore.ErrTooManySolutions) {
+		g.rejectResult(w, ip, capcore.Result{Reason: capcore.ReasonInvalidSolutions})
+		return
+	}
 	if err != nil {
 		g.reject(w, ip, capcore.ReasonInvalidBody)
 		return
@@ -138,7 +141,7 @@ func (g *Gate) handleRedeem(w http.ResponseWriter, r *http.Request, addr netip.A
 	ctx, cancel := context.WithTimeout(r.Context(), g.redeemTimeout)
 	defer cancel()
 	req.Hints = requestHints(r)
-	res := g.core.Redeem(ctx, Scope(r), req, now)
+	res := g.core.Redeem(ctx, g.challengeScope(r), req, now)
 	if !res.Success {
 		g.rejectResult(w, ip, res)
 		return

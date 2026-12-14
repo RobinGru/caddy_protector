@@ -2,8 +2,11 @@ package caddyprotector
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/http"
 	"path"
 	"strings"
 	"time"
@@ -63,6 +66,9 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 	bb.Secret = repl.ReplaceKnown(bb.Secret, "")
 	bb.BypassAPIKey = repl.ReplaceKnown(bb.BypassAPIKey, "")
 	if err := bb.Validate(); err != nil {
+		return err
+	}
+	if err := bb.derive(); err != nil {
 		return err
 	}
 
@@ -143,7 +149,8 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 	return nil
 }
 
-// Validate prüft die Konfiguration.
+// Validate prüft die Konfiguration, ohne das Modul zu verändern; abgeleitete
+// Werte (Schlüssel, normalisierte Länder, kompilierte Regeln) entstehen in derive.
 func (bb *CaddyProtector) Validate() error {
 	whitelistCountries, err := normalizeCountryCodes("whitelist_country", bb.WhitelistCountries)
 	if err != nil {
@@ -153,20 +160,13 @@ func (bb *CaddyProtector) Validate() error {
 	if err != nil {
 		return err
 	}
-	bb.WhitelistCountries = whitelistCountries
-	bb.BlacklistCountries = blacklistCountries
-	bb.whitelistCountrySet = countryCodeSet(whitelistCountries)
-	bb.blacklistCountrySet = countryCodeSet(blacklistCountries)
-	bb.hasCountryRules = len(bb.WhitelistCountries) > 0 || len(bb.BlacklistCountries) > 0
-	bb.hasCountryWhitelist = len(bb.WhitelistCountries) > 0
-
 	if err := validateIPListConfig("whitelist", bb.WhitelistIPs, bb.WhitelistFile, bb.WhitelistURL, bb.WhitelistRefresh); err != nil {
 		return err
 	}
 	if err := validateIPListConfig("blacklist", bb.BlacklistIPs, bb.BlacklistFile, bb.BlacklistURL, bb.BlacklistRefresh); err != nil {
 		return err
 	}
-	if err := validateCountryConfig(bb.WhitelistCountries, bb.BlacklistCountries, bb.CountryURL, bb.CountryRefresh); err != nil {
+	if err := validateCountryConfig(whitelistCountries, blacklistCountries, bb.CountryURL, bb.CountryRefresh); err != nil {
 		return err
 	}
 	if time.Duration(bb.AllowFor) <= 0 {
@@ -202,23 +202,86 @@ func (bb *CaddyProtector) Validate() error {
 	if bb.CookieMaxIPs < 1 {
 		return fmt.Errorf("cookie_max_ips muss mindestens 1 sein")
 	}
-	secretMaterial := []byte(bb.Secret)
-	bb.returnStateMACKey = deriveMACKey(returnStateContext, secretMaterial)
-	bb.cookieMACKey = deriveMACKey(cookieMACContext, secretMaterial)
-	bb.challengeKey = deriveMACKey(capChallengeContext, secretMaterial)
+	if err := bb.validateCookie(); err != nil {
+		return err
+	}
+	if _, err := bb.buildRequestRules(); err != nil {
+		return err
+	}
+	return nil
+}
+
+// validateCookie prüft die Cookie-Attribute so, wie net/http sie beim
+// Setzen akzeptiert (http.Cookie.Valid), und SameSite=None ohne Secure.
+func (bb *CaddyProtector) validateCookie() error {
 	if bb.CookieName == "" {
 		return fmt.Errorf("cookie_name darf nicht leer sein")
 	}
 	if bb.CookiePath == "" || bb.CookiePath[0] != '/' {
 		return fmt.Errorf("cookie_path muss mit '/' beginnen")
 	}
-	if _, err := parseSameSiteMode(bb.CookieSameSite); err != nil {
+	// Only validated, never sent.
+	// #nosec G124
+	c := http.Cookie{Name: bb.CookieName, Value: "x", Path: bb.CookiePath, Domain: bb.CookieDomain}
+	if err := c.Valid(); err != nil {
+		field := "cookie_name"
+		switch {
+		case strings.Contains(err.Error(), "Cookie.Path"):
+			field = "cookie_path"
+		case strings.Contains(err.Error(), "Cookie.Domain"):
+			field = "cookie_domain"
+		}
+		return fmt.Errorf("%s ist ungültig: %w", field, err)
+	}
+	sameSite, err := parseSameSiteMode(bb.CookieSameSite)
+	if err != nil {
 		return err
 	}
-	if err := bb.compileRequestRules(); err != nil {
-		return err
+	if sameSite == http.SameSiteNoneMode && bb.CookieSecure != nil && !*bb.CookieSecure {
+		return fmt.Errorf("cookie_same_site None erfordert cookie_secure true")
 	}
 	return nil
+}
+
+// derive berechnet die aus der validierten Konfiguration abgeleiteten Werte:
+// normalisierte Ländercodes, Schlüssel und kompilierte Request-Regeln.
+func (bb *CaddyProtector) derive() error {
+	whitelistCountries, err := normalizeCountryCodes("whitelist_country", bb.WhitelistCountries)
+	if err != nil {
+		return err
+	}
+	blacklistCountries, err := normalizeCountryCodes("blacklist_country", bb.BlacklistCountries)
+	if err != nil {
+		return err
+	}
+	bb.WhitelistCountries = whitelistCountries
+	bb.BlacklistCountries = blacklistCountries
+	bb.whitelistCountrySet = countryCodeSet(whitelistCountries)
+	bb.blacklistCountrySet = countryCodeSet(blacklistCountries)
+	bb.hasCountryRules = len(bb.WhitelistCountries) > 0 || len(bb.BlacklistCountries) > 0
+	bb.hasCountryWhitelist = len(bb.WhitelistCountries) > 0
+
+	secretMaterial := []byte(bb.Secret)
+	bb.returnStateMACKey = deriveMACKey(returnStateContext, secretMaterial)
+	bb.cookieMACKey = deriveMACKey(cookieMACContext, secretMaterial)
+	bb.challengeKey = deriveMACKey(capChallengeContext, secretMaterial)
+	return bb.compileRequestRules()
+}
+
+// policyFingerprint identifies the security-relevant configuration: challenges
+// and allow cookies are bound to it, so handlers with different policies (same
+// secret, same host) never accept each other's. It is the hex prefix of a
+// SHA-256 over difficulty, the three block options, endpoint prefix and the
+// cookie name, path and domain.
+func (bb *CaddyProtector) policyFingerprint() (string, error) {
+	agents, err := parseBlockAgents(bb.BlockAgents)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(fmt.Appendf(nil, "policy:v1|%d|%t|%d|%t|%q|%q|%q|%q",
+		bb.Difficulty, bb.BlockAutomatedBrowsers, agents, bb.BlockAutomatedBehavior,
+		bb.EndpointPrefix, bb.CookieName, bb.CookiePath, bb.CookieDomain))
+	return hex.EncodeToString(sum[:])[:16], nil
 }
 
 // hasPlaceholder reports leftover "{...}" placeholder syntax.

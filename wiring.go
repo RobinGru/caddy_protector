@@ -8,6 +8,17 @@ import (
 	"github.com/RobinGru/caddy_protector/v2/internal/gate"
 )
 
+// gateOptions are test seams of buildGate; production uses the zero value.
+type gateOptions struct {
+	// noInstrumentation turns the browser script off: flow tests solve hashwx
+	// in Go and cannot run it.
+	noInstrumentation bool
+	now               func() time.Time
+}
+
+// testGateOptions is set by tests only (not safe for parallel tests).
+var testGateOptions gateOptions
+
 // startGate acquires the process-wide hashwx pool and builds the Cap core and
 // the HTTP gate on top of it.
 func (bb *CaddyProtector) startGate() error {
@@ -15,10 +26,10 @@ func (bb *CaddyProtector) startGate() error {
 	if err != nil {
 		return err
 	}
-	return bb.buildGate(pool)
+	return bb.buildGate(pool, testGateOptions)
 }
 
-func (bb *CaddyProtector) buildGate(hasher capcore.Hasher) error {
+func (bb *CaddyProtector) buildGate(hasher capcore.Hasher, opts gateOptions) error {
 	store, err := bb.acquireNonceStore()
 	if err != nil {
 		return err
@@ -32,15 +43,15 @@ func (bb *CaddyProtector) buildGate(hasher capcore.Hasher) error {
 		return err
 	}
 	var behavior capcore.BehaviorPolicy
-	if !bb.testNoInstrumentation {
+	if !opts.noInstrumentation {
 		behavior = capcore.BehaviorPolicy{BlockAgents: blockAgents, BlockAutomatedBehavior: bb.BlockAutomatedBehavior}
 	}
 	core, err := capcore.New(capcore.Config{
 		Secret:     bb.challengeKey,
 		Difficulty: bb.Difficulty,
 
-		Instrumentation:        !bb.testNoInstrumentation,
-		BlockAutomatedBrowsers: bb.BlockAutomatedBrowsers && !bb.testNoInstrumentation,
+		Instrumentation:        !opts.noInstrumentation,
+		BlockAutomatedBrowsers: bb.BlockAutomatedBrowsers && !opts.noInstrumentation,
 		Behavior:               behavior,
 		BehaviorReplay:         replay,
 	}, hasher, store)
@@ -55,8 +66,13 @@ func (bb *CaddyProtector) buildGate(hasher capcore.Hasher) error {
 	if err != nil {
 		return err
 	}
+	policy, err := bb.policyFingerprint()
+	if err != nil {
+		return err
+	}
 	g, err := gate.New(gate.Config{
 		Core:     core,
+		Policy:   policy,
 		Prefix:   bb.EndpointPrefix,
 		AllowFor: time.Duration(bb.AllowFor),
 		Cookie: gate.CookieConfig{
@@ -74,7 +90,7 @@ func (bb *CaddyProtector) buildGate(hasher capcore.Hasher) error {
 		CookieMaxIPs:               bb.CookieMaxIPs,
 		State:                      state,
 		Logger:                     bb.logger,
-		Now:                        bb.testNow,
+		Now:                        opts.now,
 	})
 	if err != nil {
 		return err

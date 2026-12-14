@@ -39,6 +39,9 @@ func TestCIVerificationPolicyAC(t *testing.T) {
 		if strings.Contains(workflow, "govulncheck@latest") {
 			t.Fatal("govulncheck must use a pinned version")
 		}
+		if !strings.Contains(workflow, "GOVULNCHECK_REQUIRED: 'true'") {
+			t.Fatal("govulncheck must be required for every event")
+		}
 	})
 
 	t.Run("AC2 coverage artifact cannot mask test failures", func(t *testing.T) {

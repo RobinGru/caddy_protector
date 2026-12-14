@@ -48,8 +48,11 @@ func (bb *CaddyProtector) newOutboundHTTPClient(kind, rawURL string, timeout tim
 		if !ok {
 			return nil, fmt.Errorf("HTTP-Transport für %s ist nicht verfügbar", kind)
 		}
-		transport = defaultTransport.Clone()
-		transport.(*http.Transport).DialContext = policy.dialContext
+		cloned := defaultTransport.Clone()
+		// Nur direkte Verbindungen, damit die Prüfung auf öffentliche Adressen im Dial greift.
+		cloned.Proxy = nil
+		cloned.DialContext = policy.dialContext
+		transport = cloned
 	}
 
 	return &http.Client{
@@ -59,6 +62,8 @@ func (bb *CaddyProtector) newOutboundHTTPClient(kind, rawURL string, timeout tim
 			if len(via) > maxOutboundRedirects {
 				return &redirectRejection{kind: kind, reason: fmt.Sprintf("Weiterleitungslimit von %d überschritten", maxOutboundRedirects)}
 			}
+			// Der Referer könnte Geheimnisse aus der konfigurierten URL (Query) weitergeben.
+			req.Header.Del("Referer")
 			return policy.validateRedirectURL(req.URL)
 		},
 	}, nil

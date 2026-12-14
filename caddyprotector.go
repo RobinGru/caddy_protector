@@ -224,8 +224,6 @@ type CaddyProtector struct {
 	nonceKey              string       // key of the shared nonce store, "" if not held
 	behaviorKey           string       // key of the shared behavior replay store, "" if not held
 	stateKey              string       // key of the shared gate state, "" if not held
-	testNow               func() time.Time
-	testNoInstrumentation bool // tests only: flow tests solve hashwx in Go and cannot run the browser script
 	compiledPathRules     []compiledStringRule
 	compiledQueryRules    []compiledStringRule
 	compiledHeaderRules   []compiledHeaderRule

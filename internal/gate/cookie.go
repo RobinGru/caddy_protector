@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,9 +17,12 @@ import (
 
 const (
 	cookieVersion = 2
-	// maxBudgetEntries bounds the per-cookie budget map. When it is full, new
-	// cookie ids are not tracked and their requests are challenged (fail closed).
+	// maxBudgetEntries bounds the per-cookie budget table. When it is full,
+	// entries that expired or were inactive for budgetIdle are dropped and, if
+	// that is not enough, the least recently active entry is evicted, so new
+	// cookies are never rejected for lack of space.
 	maxBudgetEntries = 100000
+	budgetIdle       = 10 * time.Minute
 	budgetSweepEvery = time.Second
 	uaHashLen        = 12
 )
@@ -38,7 +42,18 @@ func uaFingerprint(userAgent string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])[:uaHashLen]
 }
 
-// writeCookie issues the allow cookie for the request's host and User-Agent.
+// cookieScope is what the allow cookie is bound to: the cookie domain when one
+// is configured (the cookie is then valid on all its hosts), else the request
+// host, plus the policy fingerprint.
+func (g *Gate) cookieScope(r *http.Request) string {
+	host := requestHost(r)
+	if g.cookie.Domain != "" {
+		host = strings.ToLower(strings.TrimPrefix(g.cookie.Domain, "."))
+	}
+	return host + "|" + g.policy
+}
+
+// writeCookie issues the allow cookie for the request's scope and User-Agent.
 func (g *Gate) writeCookie(w http.ResponseWriter, r *http.Request, now time.Time) error {
 	id := make([]byte, 16)
 	if _, err := io.ReadFull(g.random, id); err != nil {
@@ -48,7 +63,7 @@ func (g *Gate) writeCookie(w http.ResponseWriter, r *http.Request, now time.Time
 	value, err := signValue(allowCookieClaims{
 		Version:   cookieVersion,
 		ID:        hex.EncodeToString(id),
-		Host:      Scope(r),
+		Host:      g.cookieScope(r),
 		UA:        uaFingerprint(r.UserAgent()),
 		IssuedAt:  now.Unix(),
 		ExpiresAt: expires.Unix(),
@@ -88,7 +103,7 @@ func (g *Gate) CheckCookie(r *http.Request, clientIP string) bool {
 	if claims.Version != cookieVersion || claims.ID == "" || claims.ExpiresAt <= now.Unix() || claims.IssuedAt > now.Unix() {
 		return false
 	}
-	if claims.Host != Scope(r) {
+	if claims.Host != g.cookieScope(r) {
 		g.logger.Info("Freigabe-Cookie wurde für einen anderen Host ausgestellt", zap.String("client_ip", truncateIP(clientIP)))
 		return false
 	}
@@ -120,6 +135,7 @@ func budgetAddr(addr netip.Addr) netip.Addr {
 
 type budgetEntry struct {
 	expires     time.Time
+	lastSeen    time.Time
 	windowStart time.Time
 	requests    int
 	ips         []netip.Addr
@@ -131,31 +147,27 @@ type cookieBudget struct {
 	maxIPs      int
 
 	mu        sync.Mutex
-	entries   map[string]*budgetEntry
+	entries   *lru[string, *budgetEntry]
 	nextSweep time.Time
 }
 
 func newCookieBudget(maxRequestsPerMinute, maxIPs int) *cookieBudget {
-	return &cookieBudget{maxRequests: maxRequestsPerMinute, maxIPs: maxIPs, entries: make(map[string]*budgetEntry)}
+	return &cookieBudget{maxRequests: maxRequestsPerMinute, maxIPs: maxIPs, entries: newLRU[string, *budgetEntry]()}
 }
 
 // allow records one request. It returns "" when allowed, otherwise the reason
-// ("requests", "ips" or "full").
+// ("requests" or "ips").
 func (b *cookieBudget) allow(id string, addr netip.Addr, expires, now time.Time) string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
-	e, ok := b.entries[id]
+	e, ok := b.entries.get(id)
 	if !ok {
-		if len(b.entries) >= maxBudgetEntries {
-			b.sweep(now)
-			if len(b.entries) >= maxBudgetEntries {
-				return "full"
-			}
-		}
+		b.makeRoom(now)
 		e = &budgetEntry{expires: expires, windowStart: now}
-		b.entries[id] = e
+		b.entries.add(id, e)
 	}
+	e.lastSeen = now
 
 	if now.Sub(e.windowStart) >= time.Minute {
 		e.windowStart, e.requests = now, 0
@@ -180,15 +192,31 @@ func (b *cookieBudget) allow(id string, addr netip.Addr, expires, now time.Time)
 	return ""
 }
 
-// sweep evicts expired entries, at most once per budgetSweepEvery.
+// makeRoom frees one slot when the table is full: first by dropping expired
+// and inactive entries, then by evicting the least recently active one.
+func (b *cookieBudget) makeRoom(now time.Time) {
+	if b.entries.len() < maxBudgetEntries {
+		return
+	}
+	b.sweep(now)
+	if b.entries.len() < maxBudgetEntries {
+		return
+	}
+	if k, _, found := b.entries.oldest(); found {
+		b.entries.remove(k)
+	}
+}
+
+// sweep evicts expired and long-inactive entries, at most once per
+// budgetSweepEvery.
 func (b *cookieBudget) sweep(now time.Time) {
 	if now.Before(b.nextSweep) {
 		return
 	}
 	b.nextSweep = now.Add(budgetSweepEvery)
-	for id, e := range b.entries {
-		if !now.Before(e.expires) {
-			delete(b.entries, id)
+	b.entries.each(func(id string, e *budgetEntry) {
+		if !now.Before(e.expires) || now.Sub(e.lastSeen) > budgetIdle {
+			b.entries.remove(id)
 		}
-	}
+	})
 }

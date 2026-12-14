@@ -99,12 +99,14 @@ func newTestProtectorInstr(t *testing.T, instrumentation bool) *CaddyProtector {
 		CookieHTTPOnly:             boolPtr(true),
 		CookieSameSite:             "Lax",
 		logger:                     zaptest.NewLogger(t),
-		testNoInstrumentation:      !instrumentation,
 	}
 	if err := bb.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)
 	}
-	if err := bb.buildGate(zeroHasher{}); err != nil {
+	if err := bb.derive(); err != nil {
+		t.Fatalf("derive() error = %v", err)
+	}
+	if err := bb.buildGate(zeroHasher{}, gateOptions{noInstrumentation: !instrumentation}); err != nil {
 		t.Fatalf("buildGate() error = %v", err)
 	}
 	t.Cleanup(func() { _ = bb.Cleanup() }) // releases the shared state between tests

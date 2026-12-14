@@ -122,6 +122,9 @@ func TestServeHTTPAPIKeyBypassesFilters(t *testing.T) {
 	if err := bb.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)
 	}
+	if err := bb.derive(); err != nil {
+		t.Fatalf("derive() error = %v", err)
+	}
 	req := newChallengeRequest(http.MethodPost, "http://example.com/blocked?blocked", "192.0.2.1", "blocked")
 	req.Header.Set("X-API-Key", bb.BypassAPIKey)
 	wantErr := errors.New("upstream error")

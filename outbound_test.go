@@ -68,6 +68,59 @@ func TestFetchURLBytesFollowsAllowedRedirectChain(t *testing.T) {
 	}
 }
 
+func TestOutboundRedirectDropsReferer(t *testing.T) {
+	var finalReferer string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/start" {
+			http.Redirect(w, r, "/final", http.StatusFound)
+			return
+		}
+		finalReferer = r.Referer()
+		_, _ = w.Write([]byte("192.0.2.1\n"))
+	}))
+	t.Cleanup(server.Close)
+
+	bb := newTestProtector(t)
+	if _, err := bb.fetchURLBytes(context.Background(), "whitelist", server.URL+"/start?token=secret"); err != nil {
+		t.Fatalf("fetchURLBytes() error = %v", err)
+	}
+	if finalReferer != "" {
+		t.Fatalf("Referer = %q, want empty", finalReferer)
+	}
+}
+
+func TestOutboundClientIgnoresProxyEnvironment(t *testing.T) {
+	proxyHit := false
+	proxy := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		proxyHit = true
+	}))
+	t.Cleanup(proxy.Close)
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("192.0.2.1\n"))
+	}))
+	t.Cleanup(target.Close)
+	t.Setenv("HTTP_PROXY", proxy.URL)
+	t.Setenv("http_proxy", proxy.URL)
+	t.Setenv("NO_PROXY", "")
+	t.Setenv("no_proxy", "")
+
+	bb := newTestProtector(t)
+	client, err := bb.newOutboundHTTPClient("whitelist", target.URL, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	transport, ok := client.Transport.(*http.Transport)
+	if !ok || transport.Proxy != nil {
+		t.Fatalf("transport = %#v, want Proxy == nil", client.Transport)
+	}
+	if _, err := bb.fetchURLBytes(context.Background(), "whitelist", target.URL); err != nil {
+		t.Fatalf("fetchURLBytes() error = %v", err)
+	}
+	if proxyHit {
+		t.Fatal("request went through proxy")
+	}
+}
+
 func TestFetchURLBytesRejectsRedirectChainBeyondLimit(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/loop", http.StatusFound)

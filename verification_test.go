@@ -206,6 +206,9 @@ func TestDenyRulesApplyToEndpoints(t *testing.T) {
 	if err := bb.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	if err := bb.derive(); err != nil {
+		t.Fatal(err)
+	}
 	req := newChallengeRequest(http.MethodPost, "http://example.com"+bb.EndpointPrefix+"challenge", "192.0.2.1", "badbot/1.0")
 	rr := newHijackableResponseWriter()
 	next, _ := okNext(t)
@@ -303,8 +306,10 @@ func TestInstancesWithSameSecretShareReplayStoreAndPool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	testGateOptions = gateOptions{noInstrumentation: true}
+	t.Cleanup(func() { testGateOptions = gateOptions{} })
 	provision := func() *CaddyProtector {
-		bb := &CaddyProtector{Secret: testSecret, Difficulty: 40, testNoInstrumentation: true}
+		bb := &CaddyProtector{Secret: testSecret, Difficulty: 40}
 		t.Cleanup(func() { _ = bb.Cleanup() })
 		if err := bb.Provision(ctx); err != nil {
 			t.Fatal(err)

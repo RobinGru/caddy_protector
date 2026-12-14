@@ -86,6 +86,9 @@ func TestServeHTTPCountryWhitelistBlocksAllowlistedClientBeforeAllowlist(t *test
 	if err := bb.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)
 	}
+	if err := bb.derive(); err != nil {
+		t.Fatalf("derive() error = %v", err)
+	}
 	bb.allowlist.Store(&ipAllowlist{exactIPs: map[netip.Addr]struct{}{netip.MustParseAddr("192.0.2.1"): {}}})
 	req := newChallengeRequest(http.MethodGet, "http://example.com/protected", "192.0.2.1", "UA")
 	rr := newHijackableResponseWriter()
@@ -109,6 +112,9 @@ func TestServeHTTPCountryWhitelistBlocksVerifiedCookieBeforeCookieCheck(t *testi
 	bb.testCountryLookup = func(netip.Addr) (string, bool) { return "US", true }
 	if err := bb.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)
+	}
+	if err := bb.derive(); err != nil {
+		t.Fatalf("derive() error = %v", err)
 	}
 	req := newChallengeRequest(http.MethodGet, "http://example.com/protected", "192.0.2.1", "UA")
 	for _, cookie := range cookies {
@@ -179,6 +185,9 @@ func TestServeHTTPDropsDenyPathPrefixBeforeChallenge(t *testing.T) {
 	bb.DenyPathPrefixes = []string{"/wp-admin"}
 	if err := bb.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)
+	}
+	if err := bb.derive(); err != nil {
+		t.Fatalf("derive() error = %v", err)
 	}
 	req := newChallengeRequest(http.MethodGet, "http://example.com/wp-admin/install.php", "192.0.2.1", "UA")
 	rr := newHijackableResponseWriter()

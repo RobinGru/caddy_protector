@@ -18,7 +18,7 @@ Für Installation und ein vollständiges Caddyfile siehe [Schnellstart](../READM
 | `block_automated_browsers` | Lehnt Einlösungen ab, wenn die Instrumentation einen automatisierten Browser erkennt (etwa WebDriver, Headless, CDP). Ohne die Option werden erkannte Merkmale nur protokolliert. | aus |
 | `cookie_name` | Name des Freigabe-Cookies. | `caddy_protector` |
 | `cookie_path` | Pfad des Freigabe-Cookies. | `/` |
-| `cookie_domain` | Optionales `Domain`-Attribut. Ohne Angabe gilt das Cookie nur für den Host, der es setzt. | nicht gesetzt |
+| `cookie_domain` | Optionales `Domain`-Attribut. Ohne Angabe gilt das Cookie nur für den Host, der es setzt; mit Angabe für alle Hosts dieser Domain mit gleicher Policy. | nicht gesetzt |
 | `cookie_secure` | Setzt das `Secure`-Attribut. | `true` |
 | `cookie_http_only` | Setzt das `HttpOnly`-Attribut. | `true` |
 | `cookie_same_site` | `Lax`, `Strict` oder `None`. | `Lax` |
@@ -27,7 +27,7 @@ Im Caddyfile sind Zeitwerte positive ganze Minuten, etwa `120` oder `120m`. `coo
 
 Betreibe den Dienst in der Produktion über HTTPS und lasse `cookie_secure` und `cookie_http_only` aktiviert. Ein gültiges Freigabe-Cookie ermöglicht bis zum Ablauf den Zugriff durch diese Middleware; die Autorisierung des Zieldienstes gilt weiterhin. Wenn du `secret` änderst, werden vorhandene Freigabe-Cookies, Challenges und Rückkehrzustände ungültig.
 
-Das Cookie ist an den Host (ohne Port) und den User-Agent gebunden; es gilt auch bei gleichem `secret` nicht auf anderen Hosts. Pro Cookie gelten die Budgets `cookie_max_requests_per_minute` (festes Minutenfenster) und `cookie_max_ips` (IPv6 je /64 gezählt). Gezählt werden nur Anfragen, die über das Cookie freigegeben werden. Wird ein Budget überschritten oder weicht der User-Agent ab, gilt das Cookie als fehlend und die Prüfseite wird erneut ausgeliefert (Protokoll auf Info-Ebene). Die Budgets liegen im Speicher und sind auf 100 000 Cookies begrenzt; ist der Speicher voll, werden neue Cookies nicht verfolgt und die Anfrage wird geprüft.
+Challenges und Cookies sind an den Host (ohne Port; beim Cookie an `cookie_domain`, falls gesetzt) und an einen Fingerabdruck der Policy gebunden: `difficulty`, `block_agents`, `block_automated_browsers`, `block_automated_behavior`, `endpoint_prefix`, `cookie_name`, `cookie_path` und `cookie_domain`. Handler mit abweichender Policy erkennen einander nicht an, auch bei gleichem `secret`; ändert ein Reload einen dieser Werte, werden bestehende Cookies und offene Challenges ungültig. Das Cookie ist zusätzlich an den User-Agent gebunden. Ungültige Werte für `cookie_name`, `cookie_path` oder `cookie_domain` sowie `cookie_same_site None` mit `cookie_secure false` verhindern den Start. Pro Cookie gelten die Budgets `cookie_max_requests_per_minute` (festes Minutenfenster) und `cookie_max_ips` (IPv6 je /64 gezählt). Gezählt werden nur Anfragen, die über das Cookie freigegeben werden. Wird ein Budget überschritten oder weicht der User-Agent ab, gilt das Cookie als fehlend und die Prüfseite wird erneut ausgeliefert (Protokoll auf Info-Ebene). Die Budgets liegen im Speicher und sind auf 100 000 Cookies begrenzt; ist der Speicher voll, werden zuerst Einträge ohne Aktivität seit 10 Minuten und danach der am längsten inaktive Eintrag verdrängt. Ein verdrängtes Cookie beginnt mit leerem Budget.
 
 ## Anfrageregeln, IP- und Länderlisten
 
@@ -38,7 +38,7 @@ Das Cookie ist an den Host (ohne Port) und den User-Agent gebunden; es gilt auch
 | `deny_header_substring` | Sperrt eine Zeichenfolge in einem Header-Wert. Syntax: `<header-name> <value>`. Mehrfach zulässig. |
 | `whitelist_ip`, `blacklist_ip` | Fügt eine IP-Adresse oder ein CIDR-Präfix zur Freigabe- bzw. Sperrliste hinzu. Mehrfach zulässig. |
 | `whitelist_file`, `blacklist_file` | Lädt eine zusätzliche IP-Liste aus einer Datei. |
-| `whitelist_url`, `blacklist_url` | Lädt eine zusätzliche IP-Liste von einer URL. |
+| `whitelist_url`, `blacklist_url` | Lädt eine zusätzliche IP-Liste von einer URL. Die Verbindung erfolgt direkt (Proxy-Umgebungsvariablen werden ignoriert); Weiterleitungen werden ohne `Referer` verfolgt. |
 | `whitelist_refresh`, `blacklist_refresh` | Aktualisiert Datei- und URL-Quellen in Minuten. Ohne Angabe findet keine periodische Aktualisierung statt. |
 | `whitelist_country` | Nur Anfragen aus diesen Ländern gelangen zur weiteren Prüfung. Ohne Treffer wird die Anfrage verworfen, auch bei unbekanntem Land. |
 | `blacklist_country` | Verwirft Anfragen aus diesen Ländern. |
@@ -53,7 +53,7 @@ Wenn Caddy hinter einem Reverse-Proxy, Lastverteiler oder CDN läuft, konfigurie
 
 1. Ein gültiger, ausdrücklich konfigurierter [Backend-Schlüssel](#backend-schlüssel) lässt die Anfrage direkt passieren, außer bei Pfaden unter `endpoint_prefix`.
 2. Anfrageregeln, Länderregeln und IP-Sperrliste werden in dieser Reihenfolge geprüft. Verworfen wird ohne reguläre HTTP-Antwort. Gesperrte Clients erreichen auch die Endpunkte nicht.
-3. Pfade unter `endpoint_prefix` werden intern verarbeitet und nie an den Zieldienst weitergereicht.
+3. Pfade unter `endpoint_prefix` werden intern verarbeitet und nie an den Zieldienst weitergereicht. Unter `handle_path` zählt der ursprüngliche Anfragepfad.
 4. Eine IP auf der Freigabeliste oder ein gültiges Freigabe-Cookie lässt die Anfrage passieren.
 5. Andernfalls liefert Caddy die Prüfseite aus. Das Widget holt per `POST {prefix}challenge` eine Aufgabe, löst sie in Web-Workern mit HashWX, führt parallel das mitgelieferte Instrumentation-Skript in einem unsichtbaren iframe aus und sendet beide Ergebnisse zusammen mit dem signierten Rückkehrzustand per `POST {prefix}redeem`. Bei Erfolg setzt Caddy das Cookie und das Widget lädt den ursprünglichen Zielpfad.
 
@@ -66,9 +66,9 @@ Unter `endpoint_prefix` (`{prefix}`) stellt das Modul bereit:
 | `POST {prefix}challenge` | Liefert eine Challenge im Cap-Format 2. Der Scope ist der Host der Anfrage. |
 | `POST {prefix}redeem` | Prüft die Lösung (JSON, höchstens 256 KiB) und setzt das Cookie. |
 | `GET`/`HEAD {prefix}widget.js`, weitere Widget-Module und -Stile, `{prefix}hashwx.wasm` | Statische Widget-Assets mit `ETag`. Mit passendem `?v=<Inhaltshash>` ein Jahr `immutable`, sonst `no-cache`. |
-| `GET`/`HEAD {prefix}hashwx.LICENSE.txt` | Lizenzhinweis (LGPL-3.0) und Quellverweis für `hashwx.wasm`. |
+| `GET`/`HEAD {prefix}hashwx.LICENSE.txt` | Lizenzhinweis (LGPL-3.0 mit GPL-3.0) und Quellverweis für `hashwx.wasm`. |
 
-`challenge` und `redeem` verlangen `Content-Type: application/json` (sonst `415`) und teilen sich das Ratenlimit `challenge_rate_limit` (Token-Bucket pro IP, IPv6 je /64). Die Tabelle umfasst höchstens 10 000 Clients; ist sie voll, teilen sich neue Clients einen gemeinsamen Bucket mit dem zehnfachen Limit, und das Modul protokolliert höchstens einmal pro Minute eine Warnung. Antworten von `redeem` haben die Form `{"success":false,"reason":"…","retry":true}`:
+`challenge` und `redeem` verlangen `Content-Type: application/json` (sonst `415`) und teilen sich das Ratenlimit `challenge_rate_limit` (Token-Bucket pro IP, IPv6 je /64). Zusätzlich gilt für jedes IPv6-/48-Netz ein gemeinsames Limit vom 16-Fachen. Die Tabellen umfassen je höchstens 10 000 Einträge; ist eine voll, wird der am längsten ungenutzte Eintrag verdrängt, und das Modul protokolliert höchstens einmal pro Minute eine Warnung. Ein `redeem` mit mehr als 65 Lösungen wird mit `403 invalid_solutions` abgelehnt, ohne das Array vollständig zu lesen. Antworten von `redeem` haben die Form `{"success":false,"reason":"…","retry":true}`:
 
 | Status | Gründe | Verhalten des Widgets |
 | --- | --- | --- |
@@ -97,7 +97,7 @@ Das Instrumentation-Skript zeichnet während der gesamten Rechenzeit Mausbewegun
 
 ## Reload und mehrere Instanzen
 
-Innerhalb eines Caddy-Prozesses bleibt der Zustand über Konfigurations-Reloads erhalten und wird zwischen Handlern geteilt: Der Replay-Schutz gilt für alle Handler mit demselben `secret`, Ratenlimit und Cookie-Budgets für alle Handler mit gleichem `secret`, `endpoint_prefix` und gleichen Limits. Ändern sich diese Werte, beginnen Ratenlimit und Budgets neu. Das WASM-Modul wird einmal pro Prozess geladen.
+Innerhalb eines Caddy-Prozesses bleibt der Zustand über Konfigurations-Reloads erhalten und wird zwischen Handlern geteilt: Der Replay-Schutz gilt für alle Handler mit demselben `secret`, Ratenlimit und Cookie-Budgets für alle Handler mit gleichem `secret`, `endpoint_prefix` und gleichen Limits. Ändern sich diese Werte, beginnen Ratenlimit und Budgets neu; Policy-Änderungen machen zudem Cookies ungültig (siehe oben). Das WASM-Modul wird einmal pro Prozess geladen.
 
 Mehrere Caddy-Prozesse hinter einem Lastverteiler teilen diesen Zustand nicht. Sie benötigen dasselbe `secret`, damit Cookies und Challenges überall gültig sind.
 
@@ -124,4 +124,4 @@ Die eingebaute Prüfseite startet automatisch und zeigt Fortschritt ohne Checkbo
 
 Die Standard-CSP nutzt pro Antwort einen einmaligen Wert (Nonce): `default-src 'none'; script-src 'nonce-X' 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'nonce-X' 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'`. Prüfseite und Redeem-Antwort erhalten `Cache-Control: no-store`. Das Instrumentation-Skript prüft absichtlich, ob `eval` erlaubt ist; Browser melden dafür eine CSP-Verletzung aus `about:srcdoc`. Das ist erwartet und führt nur zum Merkmal `csp_eval_blocked`.
 
-Eigene Vorlagen können `.CSPNonce`, `.WidgetScriptURL`, `.WidgetStyleURL` und `.ConfigJSON` verwenden. `.ConfigJSON` enthält `endpoint`, `state`, `wasmURL` und optional `workerURL`. Die eingebaute Vorlage ist die Referenz. Prüfe Änderungen an der CSP und der Vorlage, bevor du sie produktiv einsetzt.
+Eigene Vorlagen können `.CSPNonce`, `.WidgetScriptURL`, `.WidgetStyleURL`, `.LicenseURL` (Lizenzhinweis zu `hashwx.wasm`, als `<link rel="license">` einbinden) und `.ConfigJSON` verwenden. `.ConfigJSON` enthält `endpoint`, `state`, `wasmURL` und optional `workerURL`. Die eingebaute Vorlage ist die Referenz. Prüfe Änderungen an der CSP und der Vorlage, bevor du sie produktiv einsetzt.
