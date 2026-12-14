@@ -235,7 +235,7 @@ func TestRedeemInstrumentationMapping(t *testing.T) {
 		"instr_automated_browser", "failed_challenge", "instr_oversized", "instr_host_unreachable",
 		"instr_isolated", "instr_widget_outdated", "instr_wasm_available", "instr_automated_interaction",
 		"instr_probe_missing", "missing_meta", "missing_output", "id_mismatch", "invalid_state",
-		"invalid_meta", "behavior_missing",
+		"invalid_meta", "behavior_missing", "behavior_agent", "behavior_automated", "behavior_no_interaction",
 	}
 	for _, reason := range reasons {
 		t.Run(reason, func(t *testing.T) {
@@ -677,5 +677,27 @@ func TestScopeAndTruncateIP(t *testing.T) {
 		if got := truncateIP(in); got != want {
 			t.Errorf("truncateIP(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestRequestHints(t *testing.T) {
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "http://x/", nil)
+	r.Header.Add("User-Agent", "first")
+	r.Header.Add("User-Agent", "second")
+	r.Header.Add("Signature-Agent", `a="https://a.example"`)
+	r.Header.Add("Signature-Agent", `b="https://b.example"`)
+	r.Header.Add("Sec-CH-UA-Platform", `"Linux"`)
+	r.Header.Add("Sec-CH-UA-Platform", `"Windows"`)
+	got := requestHints(r)
+	want := capcore.Hints{
+		UserAgent:      "first",
+		SignatureAgent: `a="https://a.example", b="https://b.example"`,
+		ChUAPlatform:   `"Linux", "Windows"`,
+	}
+	if got != want {
+		t.Fatalf("hints = %+v, want %+v", got, want)
+	}
+	if empty := requestHints(httptest.NewRequestWithContext(context.Background(), http.MethodPost, "http://x/", nil)); empty != (capcore.Hints{}) {
+		t.Fatalf("empty hints = %+v", empty)
 	}
 }

@@ -56,7 +56,11 @@ func craftedInstr(tb testing.TB, meta instrMeta, d string) json.RawMessage {
 	return raw
 }
 
-const minimalD = `{"ag":[],"bh":null,"ce":0,"el":10,"hp":null,"ia":null,"p":null,"v":1,"vp":null}`
+// minimalTrace is a valid, empty behavior trace (verdict no_interaction) in
+// canonical key order.
+const minimalTrace = `{"a":null,"env":[1000,800,1,1,0,0,0,0],"k":[],"last":-1,"m":[],"n":[0,0,0,0,0,0,0,0,0,0,0],"now":500,"res":0.1,"us":-1,"v":1,"vis":-1}`
+
+const minimalD = `{"ag":[],"bh":` + minimalTrace + `,"ce":0,"el":10,"hp":null,"ia":null,"p":null,"v":1,"vp":null}`
 
 func solutionsWith(n int, last string) []Solution {
 	out := sols(n-1, "0")
@@ -82,7 +86,7 @@ func TestInstrumentationMint(t *testing.T) {
 	if meta.Expires == nil || int64(*meta.Expires) != ch.Expires || meta.IAT == nil || int64(*meta.IAT) != t0.UnixMilli() {
 		t.Errorf("meta times: iat=%v expires=%v, token expires %d", meta.IAT, meta.Expires, ch.Expires)
 	}
-	if !meta.BlockAutomatedBrowsers || meta.Behavior || meta.BehaviorEnforced == nil || *meta.BehaviorEnforced || len(meta.Vars) != 4 {
+	if !meta.BlockAutomatedBrowsers || !meta.Behavior || meta.BehaviorEnforced == nil || *meta.BehaviorEnforced || len(meta.Vars) != 4 {
 		t.Errorf("meta: %+v", meta)
 	}
 	off := mustChallenge(t, instrServer(t, false), "")

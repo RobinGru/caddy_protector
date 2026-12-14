@@ -8,8 +8,8 @@ import (
 )
 
 // Port of verifyInstrumentationResult() (capjs-core 0.1.25) with the exact
-// verdict order. Stage 2: behavior trace and agent analysis are not ported
-// (data.bh is only checked for presence, see boundDataValid).
+// verdict order. The behavior trace and the bound agent data are returned in
+// instrVerdict.Trace/Bound; their analysis lives in evaluate_behavior.go.
 //
 // API for the protocol layer:
 //
@@ -91,6 +91,49 @@ type instrVerdict struct {
 	RiskFlags []string
 	BlockedBy []string
 	Checks    []detectCheck
+	// Trace is the bound behavior trace data.bh (nil when null or when the
+	// result carries no bound data) and Bound the agent-relevant bound data
+	// (nil without binding), as verifyInstrumentationResult returns
+	// {trace, agent} on success.
+	Trace map[string]any
+	Bound *boundAgent
+}
+
+// boundAgent is upstream's `agent` object of verifyInstrumentationResult:
+// the bound data evaluateBehavior needs. Browser is "brave", "chrome" or "".
+type boundAgent struct {
+	All                    []string
+	Host, Legacy, Isolated bool
+	Browser                string
+}
+
+var (
+	reBraveBrand  = regexp.MustCompile(`(^|,)Brave/`)
+	reChromeBrand = regexp.MustCompile(`(^|,)Google Chrome/`)
+)
+
+// newBoundAgent derives the bound agent info from validated bound data.
+func newBoundAgent(data map[string]any, fm frameMode) *boundAgent {
+	var brands string
+	for i, b := range []any{get(get(data["hp"], "nav"), "brands"), get(get(data["p"], "mainNav"), "brands")} {
+		if i > 0 {
+			brands += ","
+		}
+		if s, ok := b.(string); ok {
+			brands += s
+		}
+	}
+	a := &boundAgent{Host: data["hp"] != nil, Legacy: fm.legacy, Isolated: fm.isolated}
+	for _, c := range data["ag"].([]any) {
+		a.All = append(a.All, c.(string))
+	}
+	switch {
+	case get(get(data["p"], "mainNav"), "brave") == true || reBraveBrand.MatchString(brands):
+		a.Browser = "brave"
+	case reChromeBrand.MatchString(brands):
+		a.Browser = "chrome"
+	}
+	return a
 }
 
 func reject(reason string) instrVerdict { return instrVerdict{Reason: reason} }
@@ -425,6 +468,8 @@ func verifyInstr(meta *instrMeta, out *instrOutput, now time.Time) instrVerdict 
 		return reject(reason)
 	}
 	interaction := interactionFlags(meta, data)
+	trace, _ := data["bh"].(map[string]any)
+	agent := newBoundAgent(data, fm)
 	if meta.BlockAutomatedInteractions && len(interaction) > 0 {
 		return instrVerdict{Reason: "instr_automated_interaction", BlockedBy: interaction}
 	}
@@ -437,11 +482,11 @@ func verifyInstr(meta *instrMeta, out *instrOutput, now time.Time) instrVerdict 
 		if meta.BlockAutomatedBrowsers {
 			return reject("instr_probe_missing")
 		}
-		return instrVerdict{Valid: true, RiskFlags: concat([]string{"probe_incomplete"}, interaction, bound, riskFlags)}
+		return instrVerdict{Valid: true, RiskFlags: concat([]string{"probe_incomplete"}, interaction, bound, riskFlags), Trace: trace, Bound: agent}
 	}
 	det := detectAutomation(probeVector(data, p), probeFontStacks)
 	if meta.BlockAutomatedBrowsers && !det.Pass {
 		return instrVerdict{Reason: "instr_automated_browser", BlockedBy: det.BlockedBy, Checks: det.Checks}
 	}
-	return instrVerdict{Valid: true, RiskFlags: concat(det.RiskFlags, interaction, bound, riskFlags), BlockedBy: det.BlockedBy, Checks: det.Checks}
+	return instrVerdict{Valid: true, RiskFlags: concat(det.RiskFlags, interaction, bound, riskFlags), BlockedBy: det.BlockedBy, Checks: det.Checks, Trace: trace, Bound: agent}
 }

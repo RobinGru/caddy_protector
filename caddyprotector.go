@@ -104,6 +104,14 @@ type CaddyProtector struct {
 	// automated browser (403). Off, detections are only logged.
 	BlockAutomatedBrowsers bool `json:"block_automated_browsers,omitempty"`
 
+	// BlockAgents selects which detected AI agents are rejected (403): "none",
+	// "identified" (high-confidence detections, default) or "all".
+	BlockAgents string `json:"block_agents,omitempty"`
+
+	// BlockAutomatedBehavior rejects clients whose interaction behavior is
+	// classified as automated (403). Off, the verdict is only logged.
+	BlockAutomatedBehavior bool `json:"block_automated_behavior,omitempty"`
+
 	// AllowFor determines how long a successfully verified client remains allowed.
 	AllowFor caddy.Duration `json:"allow_for,omitempty"`
 
@@ -214,6 +222,7 @@ type CaddyProtector struct {
 	gate                  *gate.Gate
 	hashPool              *hashwx.Pool // shared, see shared.go
 	nonceKey              string       // key of the shared nonce store, "" if not held
+	behaviorKey           string       // key of the shared behavior replay store, "" if not held
 	stateKey              string       // key of the shared gate state, "" if not held
 	testNow               func() time.Time
 	testNoInstrumentation bool // tests only: flow tests solve hashwx in Go and cannot run the browser script

@@ -27,3 +27,15 @@ http://[::1]:18081 {
 	}
 	respond "protected ok"
 }
+
+# Agent detection disabled: an agent User-Agent passes.
+http://[::1]:18082 {
+	caddy_protector {
+		secret e2e-secret-0123456789abcdef0123456789abcdef
+		difficulty 2000
+		challenge_rate_limit 1000
+		cookie_secure false
+		block_agents none
+	}
+	respond "protected ok"
+}

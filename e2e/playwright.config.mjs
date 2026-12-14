@@ -6,6 +6,8 @@ import { defineConfig } from "@playwright/test";
 export const BASE_URL = "http://[::1]:18080";
 // Second site of the same Caddy process, with block_automated_browsers.
 export const BLOCKING_URL = "http://[::1]:18081";
+// Third site with block_agents none.
+export const AGENTS_NONE_URL = "http://[::1]:18082";
 
 export default defineConfig({
   testDir: "./tests",

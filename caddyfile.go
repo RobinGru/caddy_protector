@@ -65,6 +65,21 @@ func (bb *CaddyProtector) parseCaddyfileDirective(d *caddyfile.Dispenser) error 
 			return d.ArgErr()
 		}
 		return nil
+	case "block_automated_behavior":
+		switch d.CountRemainingArgs() {
+		case 0:
+			bb.BlockAutomatedBehavior = true
+		case 1:
+			d.NextArg()
+			value, err := strconv.ParseBool(d.Val())
+			if err != nil {
+				return d.Errf("ungültiger block_automated_behavior-Wert: %v", err)
+			}
+			bb.BlockAutomatedBehavior = value
+		default:
+			return d.ArgErr()
+		}
+		return nil
 	case "whitelist_country", "blacklist_country":
 		args := d.RemainingArgs()
 		if len(args) == 0 {
@@ -100,6 +115,8 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 			return d.Errf("ungültige allow_for-Dauer: %v", err)
 		}
 		bb.AllowFor = caddy.Duration(duration)
+	case "block_agents":
+		bb.BlockAgents = arg
 	case "secret":
 		bb.Secret = arg
 	case "endpoint_prefix":

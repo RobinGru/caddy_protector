@@ -14,6 +14,7 @@ import { pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { openBrowser } from "./browser.mjs";
 import { core, cryptoJs, findNonce } from "./lib.mjs";
+import { BEHAVIOR_SCENARIOS, HEADER_SETS } from "./scenarios.mjs";
 
 const require = createRequire(import.meta.url);
 const coreDir = require.resolve("capjs-core").replace(/index\.js$/, "");
@@ -77,6 +78,49 @@ for (const engine of ["chromium", "firefox"]) {
       console.log(fx.name, fx.browser, JSON.stringify(fx.original), JSON.stringify(fx.verdict?.blockedBy));
       fixtures.push(fx);
     }
+  }
+  // Behavior analysis and agent detection: scripted input, request headers
+  // and policies (scenarios.mjs). The original server verdict is recorded.
+  for (const sc of BEHAVIOR_SCENARIOS) {
+    const ch = await core.generateChallenge(SECRET, {
+      format: 2, scope: SCOPE, expiresMs: 600000, ...HASHWX,
+      behavior: { requireInteraction: false, ...sc.policy },
+    });
+    const hashes = [];
+    const solutions = [];
+    let instrIdx = -1;
+    for (const [i, c] of ch.challenges.entries()) {
+      if (c.protocol === "hashwx") {
+        const nonce = await findNonce(c.payload, true, (seed, nonce, hash) => hashes.push({ seed, nonce: String(nonce), hash: String(hash) }));
+        solutions.push({ nonce: String(nonce) });
+      } else {
+        instrIdx = i;
+        solutions.push(null);
+      }
+    }
+    const run = await plain.solve(ch.challenges[instrIdx].payload.blob, { scenario: sc.scenario });
+    solutions[instrIdx] = run.solution;
+    const nowMs = Date.now();
+    const headers = HEADER_SETS[sc.headers];
+    const seen = new Set();
+    const digests = new Set();
+    const original = await core.validateChallenge(SECRET, { token: ch.token, solutions }, {
+      scope: SCOPE, consumeNonce: (sig) => (seen.has(sig) ? false : (seen.add(sig), true)),
+      behaviorReplayCheck: (d) => (digests.has(d) ? true : (digests.add(d), false)),
+      request: { headers },
+    });
+    const fx = {
+      name: `behavior-${engine}-${sc.name}`, browser: `${engine} ${plain.version}`, stealth: false, block: false,
+      scenario: sc.scenario, headers, behaviorPolicy: ch.behavior === true ? JSON.parse(Buffer.from(ch.token.split(".")[1], "base64url")).bh : null,
+      nowMs, token: ch.token, solutions, hashes,
+      original: {
+        success: original.success, reason: original.reason ?? "", riskFlags: original.riskFlags ?? [],
+        behavior: original.behavior ?? null, agent: original.behavior?.agent ?? original.agent ?? null,
+      },
+    };
+    if (fx.original.behavior) delete fx.original.behavior.agent;
+    console.log(fx.name, JSON.stringify({ ok: original.success, reason: original.reason, v: original.behavior?.verdict, s: original.behavior?.score, f: original.behavior?.flags, a: fx.original.agent?.name }));
+    fixtures.push(fx);
   }
   await plain.close();
   await stealth?.close();

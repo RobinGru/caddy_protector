@@ -23,12 +23,26 @@ func (bb *CaddyProtector) buildGate(hasher capcore.Hasher) error {
 	if err != nil {
 		return err
 	}
+	replay, err := bb.acquireBehaviorReplayStore()
+	if err != nil {
+		return err
+	}
+	blockAgents, err := parseBlockAgents(bb.BlockAgents)
+	if err != nil {
+		return err
+	}
+	var behavior capcore.BehaviorPolicy
+	if !bb.testNoInstrumentation {
+		behavior = capcore.BehaviorPolicy{BlockAgents: blockAgents, BlockAutomatedBehavior: bb.BlockAutomatedBehavior}
+	}
 	core, err := capcore.New(capcore.Config{
 		Secret:     bb.challengeKey,
 		Difficulty: bb.Difficulty,
 
 		Instrumentation:        !bb.testNoInstrumentation,
 		BlockAutomatedBrowsers: bb.BlockAutomatedBrowsers && !bb.testNoInstrumentation,
+		Behavior:               behavior,
+		BehaviorReplay:         replay,
 	}, hasher, store)
 	if err != nil {
 		return fmt.Errorf("Challenge-Kern konnte nicht erstellt werden: %w", err)

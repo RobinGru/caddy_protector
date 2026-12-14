@@ -95,7 +95,10 @@ var redeemOutcomes = map[string]redeemOutcome{
 	"id_mismatch":                       {http.StatusForbidden, false},
 	"invalid_state":                     {http.StatusForbidden, false},
 	"invalid_meta":                      {http.StatusForbidden, false},
-	"behavior_missing":                  {http.StatusForbidden, false},
+	capcore.ReasonBehaviorAgent:         {http.StatusForbidden, false},
+	capcore.ReasonBehaviorAutomated:     {http.StatusForbidden, false},
+	capcore.ReasonBehaviorNoInteraction: {http.StatusForbidden, false},
+	capcore.ReasonBehaviorMissing:       {http.StatusForbidden, false},
 }
 
 func (g *Gate) handleRedeem(w http.ResponseWriter, r *http.Request, addr netip.Addr) {
@@ -134,6 +137,7 @@ func (g *Gate) handleRedeem(w http.ResponseWriter, r *http.Request, addr netip.A
 
 	ctx, cancel := context.WithTimeout(r.Context(), g.redeemTimeout)
 	defer cancel()
+	req.Hints = requestHints(r)
 	res := g.core.Redeem(ctx, Scope(r), req, now)
 	if !res.Success {
 		g.rejectResult(w, ip, res)
@@ -146,11 +150,13 @@ func (g *Gate) handleRedeem(w http.ResponseWriter, r *http.Request, addr netip.A
 		writeJSON(w, http.StatusInternalServerError, apiError{Reason: "internal_error", Retry: true})
 		return
 	}
-	if len(res.RiskFlags) > 0 || len(res.BlockedBy) > 0 {
-		g.logger.Info("Redeem erfolgreich mit Risikomerkmalen", zap.String("client_ip", ip),
-			zap.Strings("risk_flags", res.RiskFlags), zap.Strings("blocked_by", res.BlockedBy))
+	fields := append([]zap.Field{zap.String("client_ip", ip)}, behaviorFields(res)...)
+	if len(res.RiskFlags) > 0 || len(res.BlockedBy) > 0 || notable(res) {
+		g.logger.Info("Redeem erfolgreich mit Risikomerkmalen", append(fields,
+			zap.Strings("risk_flags", res.RiskFlags), zap.Strings("blocked_by", res.BlockedBy))...)
+	} else {
+		g.logger.Debug("Redeem erfolgreich", append(fields, zap.String("outcome", "success"))...)
 	}
-	g.logger.Debug("Redeem erfolgreich", zap.String("client_ip", ip), zap.String("outcome", "success"))
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "returnTo": returnTo})
 }
 
@@ -172,6 +178,7 @@ func (g *Gate) rejectResult(w http.ResponseWriter, ip string, res capcore.Result
 	if len(res.BlockedBy) > 0 {
 		fields = append(fields, zap.Strings("blocked_by", res.BlockedBy))
 	}
+	fields = append(fields, behaviorFields(res)...)
 	if res.Err != nil {
 		fields = append(fields, zap.Error(res.Err))
 		g.logger.Error("Redeem technisch fehlgeschlagen", fields...)
@@ -186,3 +193,37 @@ func (g *Gate) rejectResult(w http.ResponseWriter, ip string, res capcore.Result
 
 // retryAfterUnavailable is the Retry-After (seconds) for 503 answers.
 const retryAfterUnavailable = 5
+
+// requestHints extracts the header values agent detection reads, as capjs-core
+// sees them on a Node request: the first User-Agent, other headers joined with ", ".
+func requestHints(r *http.Request) capcore.Hints {
+	return capcore.Hints{
+		UserAgent:      r.Header.Get("User-Agent"),
+		SignatureAgent: strings.Join(r.Header.Values("Signature-Agent"), ", "),
+		ChUAPlatform:   strings.Join(r.Header.Values("Sec-CH-UA-Platform"), ", "),
+	}
+}
+
+// notable reports a detected agent or a behavior verdict worth an Info log.
+func notable(res capcore.Result) bool {
+	if res.Agent != nil && res.Agent.Detected {
+		return true
+	}
+	return res.Behavior != nil && res.Behavior.Verdict != "ok" && res.Behavior.Verdict != "no_interaction"
+}
+
+// behaviorFields are the log fields of the behavior analysis: verdict, score,
+// flags and the agent summary. Traces and signals are never logged.
+func behaviorFields(res capcore.Result) []zap.Field {
+	var fields []zap.Field
+	if b := res.Behavior; b != nil {
+		fields = append(fields, zap.String("behavior_verdict", b.Verdict), zap.Strings("behavior_flags", b.Flags))
+		if b.Score != nil {
+			fields = append(fields, zap.Float64("behavior_score", *b.Score))
+		}
+	}
+	if a := res.Agent; a != nil && a.Detected {
+		fields = append(fields, zap.String("agent", a.Name), zap.String("agent_confidence", a.Confidence))
+	}
+	return fields
+}

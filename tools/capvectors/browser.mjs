@@ -12,7 +12,7 @@ const ENGINES = { chromium, firefox };
 
 // Faithful copy of the widget logic. Runs inside the page; `blob` is the
 // base64 payload. Returns {__blocked|__error|__timeout} or {i,state,d}.
-async function widgetSolve({ blob, isolated }) {
+async function widgetSolve({ blob, isolated, trigger }) {
   const INSTR_ERRORS = ["csp_blocked", "natives_tampered", "env_failed", "script_failed"];
 
   async function decompress(format, bytes, trailerless) {
@@ -138,8 +138,78 @@ async function widgetSolve({ blob, isolated }) {
   const widget = document.createElement("div");
   document.body.appendChild(widget);
   const shadow = widget.attachShadow({ mode: "open" });
+  if (trigger) {
+    // Activation surface of the upstream widget (.captcha-trigger inside the
+    // shadow root the iframe lives in); the trace attaches its listeners here.
+    const el = document.createElement("div");
+    el.className = "captcha-trigger";
+    el.tabIndex = 0;
+    el.style.cssText = "position:fixed;left:120px;top:90px;width:240px;height:64px;background:#ddd";
+    shadow.appendChild(el);
+  }
   const session = startInstrumentation(blob, shadow);
-  return await session.finalize();
+  window.__cap = session;
+  await session.ready;
+  return true;
+}
+
+// Sends the finalize message (after the scripted interaction) and waits for
+// the result, like the widget does once the user activated the trigger.
+async function widgetFinalize() {
+  return await window.__cap.finalize();
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Deterministic PRNG for the scripted paths (fixtures stay explainable).
+function prng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Quadratic Bezier with perpendicular wobble and uneven timing.
+async function curvedMove(page, from, to, rnd) {
+  const n = 28 + Math.floor(rnd() * 12);
+  const bend = (rnd() - 0.5) * 160;
+  const mx = (from.x + to.x) / 2 + bend;
+  const my = (from.y + to.y) / 2 - bend / 2;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const e = t * t * (3 - 2 * t);
+    const x = (1 - e) ** 2 * from.x + 2 * (1 - e) * e * mx + e * e * to.x + (rnd() - 0.5) * 1.6;
+    const y = (1 - e) ** 2 * from.y + 2 * (1 - e) * e * my + e * e * to.y + (rnd() - 0.5) * 1.6;
+    await page.mouse.move(x, y);
+    await sleep(6 + rnd() * 14);
+  }
+}
+
+async function drive(page, scenario) {
+  const rnd = prng(20260101);
+  const target = { x: 120 + 70 + (rnd() - 0.5) * 60, y: 90 + 32 + (rnd() - 0.5) * 30 };
+  if (scenario === "moves") {
+    await curvedMove(page, { x: 20, y: 30 }, { x: 420, y: 300 }, rnd);
+    await curvedMove(page, { x: 420, y: 300 }, { x: 60, y: 220 }, rnd);
+  } else if (scenario === "human") {
+    await page.mouse.move(20, 30);
+    await curvedMove(page, { x: 20, y: 30 }, target, rnd);
+    await sleep(90 + rnd() * 80);
+    await page.mouse.down();
+    await sleep(70 + rnd() * 60);
+    await page.mouse.up();
+  } else if (scenario === "direct") {
+    await page.mouse.click(target.x, target.y);
+  } else if (scenario === "key") {
+    await page.evaluate(() => document.querySelector("div").shadowRoot.querySelector(".captcha-trigger").focus());
+    await sleep(40);
+    await page.keyboard.press("Enter");
+  }
+  await sleep(30);
 }
 
 // Maps the widget result to the solution entry (cap.js, format 2).
@@ -178,7 +248,15 @@ export async function openBrowser(engine, { headless = true, executablePath, ste
     version,
     headless,
     // Returns {out, solution, ms, logs}. A fresh context/page per blob.
-    async solve(blob, { isolated = false } = {}) {
+    //
+    // scenario scripts real pointer/keyboard input before finalize (the
+    // trace collector sees trusted events from the browser):
+    //   idle    no input, no trigger (invisible auto-start)
+    //   moves   wandering pointer, no trigger
+    //   human   curved path with jitter to the trigger, press and release
+    //   direct  page.click on the trigger (no approach path)
+    //   key     focus the trigger and press Enter
+    async solve(blob, { isolated = false, scenario = "idle" } = {}) {
       const ctx = await browser.newContext({ userAgent });
       const page = await ctx.newPage();
       const logs = [];
@@ -187,7 +265,9 @@ export async function openBrowser(engine, { headless = true, executablePath, ste
       try {
         await page.goto(url);
         const t = Date.now();
-        const out = await page.evaluate(widgetSolve, { blob, isolated });
+        await page.evaluate(widgetSolve, { blob, isolated, trigger: scenario !== "idle" && scenario !== "moves" });
+        await drive(page, scenario);
+        const out = await page.evaluate(widgetFinalize);
         return { out, solution: toSolution(out), ms: Date.now() - t, logs };
       } finally {
         await ctx.close();

@@ -13,6 +13,8 @@ Für Installation und ein vollständiges Caddyfile siehe [Schnellstart](../READM
 | `allow_for` | Gültigkeit des Freigabe-Cookies in Minuten. | `1800` |
 | `cookie_max_requests_per_minute` | Anfragen pro Cookie und Minute. Mindestens 1. | `600` |
 | `cookie_max_ips` | Verschiedene Client-IPs pro Cookie. Mindestens 1. | `8` |
+| `block_agents` | Umgang mit erkannten KI-Agenten: `none` (nur protokollieren), `identified` (mit hoher Sicherheit erkannte Agenten ablehnen) oder `all` (jeden erkannten Agenten ablehnen). Siehe [Verhaltens- und Agent-Erkennung](#verhaltens--und-agent-erkennung). | `identified` |
+| `block_automated_behavior` | Lehnt Einlösungen ab, deren Bewegungsspur als automatisiert bewertet wird. Ohne die Option wird die Bewertung nur protokolliert. | aus |
 | `block_automated_browsers` | Lehnt Einlösungen ab, wenn die Instrumentation einen automatisierten Browser erkennt (etwa WebDriver, Headless, CDP). Ohne die Option werden erkannte Merkmale nur protokolliert. | aus |
 | `cookie_name` | Name des Freigabe-Cookies. | `caddy_protector` |
 | `cookie_path` | Pfad des Freigabe-Cookies. | `/` |
@@ -72,7 +74,7 @@ Unter `endpoint_prefix` (`{prefix}`) stellt das Modul bereit:
 | --- | --- | --- |
 | `200` | Erfolg, Cookie gesetzt | lädt `returnTo` |
 | `400` | `missing_token`, `missing_solutions`, `invalid_body`, `missing_state` | Fehler, keine automatische Wiederholung |
-| `403` | `invalid_token`, `scope_mismatch`, `invalid_solution`, `invalid_solutions`, `invalid_state` sowie alle `instr_*`-Gründe außer den unten genannten (fehlendes, gescheitertes oder manipuliertes Instrumentation-Ergebnis; mit `block_automated_browsers` auch `instr_automated_browser`) | „Zugriff verweigert“, keine Wiederholung |
+| `403` | `invalid_token`, `scope_mismatch`, `invalid_solution`, `invalid_solutions`, `invalid_state` sowie alle `behavior_*`-Gründe und alle `instr_*`-Gründe außer den unten genannten (fehlendes, gescheitertes oder manipuliertes Instrumentation-Ergebnis; mit `block_automated_browsers` auch `instr_automated_browser`) | „Zugriff verweigert“, keine Wiederholung |
 | `409`, `410` | `already_redeemed`, `expired` (`retry: true`) | höchstens 2 neue Versuche mit neuer Challenge |
 | `410` | `state_expired` (Prüfseite zu lange geöffnet) | lädt die Seite neu |
 | `410` | `instr_timeout`, `instr_stale` (`retry: true`) | höchstens 2 neue Versuche mit neuer Challenge |
@@ -82,7 +84,16 @@ Unter `endpoint_prefix` (`{prefix}`) stellt das Modul bereit:
 
 Führen innerhalb von 2 Minuten zwei erfolgreiche Einlösungen für dasselbe Ziel wieder zur Prüfseite, etwa weil der Browser das Cookie verwirft, `cookie_path` das Ziel nicht abdeckt oder ein Budget überschritten ist, startet das Widget nicht erneut automatisch und zeigt einen Fehler mit „Erneut versuchen“.
 
-Erfolge werden auf Debug-, Ablehnungen und Ratenlimits auf Info-, technische Fehler auf Error-Ebene protokolliert, mit gekürzter Client-IP (IPv4 /24, IPv6 /48) und ohne Token. Erfolge mit erkannten Automatisierungsmerkmalen werden auf Info-Ebene protokolliert; sie und Ablehnungen enthalten dann `risk_flags` und `blocked_by`.
+Erfolge werden auf Debug-, Ablehnungen und Ratenlimits auf Info-, technische Fehler auf Error-Ebene protokolliert, mit gekürzter Client-IP (IPv4 /24, IPv6 /48) und ohne Token. Erfolge mit erkannten Automatisierungsmerkmalen, erkanntem Agenten oder einer Verhaltensbewertung außer `ok` und `no_interaction` werden auf Info-Ebene protokolliert; sie und Ablehnungen enthalten dann `risk_flags`, `blocked_by`, `behavior_verdict`, `behavior_score`, `behavior_flags`, `agent` und `agent_confidence`. Bewegungsspuren und Einzelsignale werden nie protokolliert.
+
+## Verhaltens- und Agent-Erkennung
+
+Das Instrumentation-Skript zeichnet während der gesamten Rechenzeit Mausbewegungen, Tastenzeitpunkte (ohne Zeichen) und Ereigniszähler auf der Prüfseite auf. Der Server bewertet diese Spur wie Cap (`ok`, `suspicious`, `automated`, `no_interaction`) und prüft Hinweise auf KI-Agenten aus Spur, Seitenartefakten und den Headern `User-Agent`, `Signature-Agent` und `Sec-CH-UA-Platform`.
+
+- Die Prüfseite startet ohne Klick. Ohne Interaktion lautet die Bewertung `no_interaction` und wird akzeptiert. Pfad-, Sprung- und Klickanalysen greifen nur nach einer Interaktion; ohne sie wirkt die Verhaltensanalyse vor allem gegen manipulierte oder wiederverwendete Spuren.
+- `block_agents identified` lehnt auch echte Nutzer ab, die einen mit hoher Sicherheit erkannten KI-Browser-Agenten verwenden.
+- Wiederverwendete Spuren erkennt ein Speicher pro Prozess und `secret` mit höchstens 50 000 Einträgen; ist er voll, wird nur das Merkmal `bh_replay_unchecked` gesetzt.
+- Schwellenwert und strenger Modus sind nicht einstellbar. Signierte Bots (Web Bot Auth) werden nicht geprüft.
 
 ## Reload und mehrere Instanzen
 

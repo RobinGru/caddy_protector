@@ -19,9 +19,10 @@ import (
 // config reloads (the new instance is provisioned before the old one is
 // cleaned up) and is released with the last user.
 var (
-	hashPools   = caddy.NewUsagePool() // one hashwx pool per process
-	nonceStores = caddy.NewUsagePool() // replay protection per challenge key
-	gateStates  = caddy.NewUsagePool() // rate limiter and cookie budget per configuration
+	hashPools            = caddy.NewUsagePool() // one hashwx pool per process
+	nonceStores          = caddy.NewUsagePool() // replay protection per challenge key
+	behaviorReplayStores = caddy.NewUsagePool() // behavior trace replay digests per challenge key
+	gateStates           = caddy.NewUsagePool() // rate limiter and cookie budget per configuration
 )
 
 const hashPoolKey = "hashwx"
@@ -68,6 +69,24 @@ func (bb *CaddyProtector) acquireNonceStore() (capcore.NonceStore, error) {
 	return v.(*pooled[capcore.NonceStore]).value, nil
 }
 
+// behaviorReplayEntries bounds the behavior replay digests per secret.
+const behaviorReplayEntries = 50000
+
+// acquireBehaviorReplayStore returns the behavior replay store shared by every
+// instance with the same secret (separate from the token nonce store).
+func (bb *CaddyProtector) acquireBehaviorReplayStore() (capcore.BehaviorReplayStore, error) {
+	sum := sha256.Sum256(bb.challengeKey)
+	key := hex.EncodeToString(sum[:])
+	v, _, err := behaviorReplayStores.LoadOrNew(key, func() (caddy.Destructor, error) {
+		return &pooled[capcore.BehaviorReplayStore]{capcore.NewMemoryNonceStore(behaviorReplayEntries)}, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	bb.behaviorKey = key
+	return v.(*pooled[capcore.BehaviorReplayStore]).value, nil
+}
+
 // acquireGateState returns the rate limiter and cookie budget shared by every
 // instance with the same cookie key, endpoint prefix and limits.
 func (bb *CaddyProtector) acquireGateState() (*gate.State, error) {
@@ -95,6 +114,11 @@ func (bb *CaddyProtector) releaseShared() error {
 	if bb.nonceKey != "" {
 		_, err := nonceStores.Delete(bb.nonceKey)
 		bb.nonceKey = ""
+		errs = append(errs, err)
+	}
+	if bb.behaviorKey != "" {
+		_, err := behaviorReplayStores.Delete(bb.behaviorKey)
+		bb.behaviorKey = ""
 		errs = append(errs, err)
 	}
 	if bb.stateKey != "" {

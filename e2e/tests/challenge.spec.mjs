@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { BLOCKING_URL } from "../playwright.config.mjs";
+import { AGENTS_NONE_URL, BLOCKING_URL } from "../playwright.config.mjs";
 
 const PROTECTED = "/some/path?a=1&b=two";
 const REDEEM = "**/__caddy_protector/redeem";
@@ -157,4 +157,29 @@ test("block_automated_browsers: Playwright is detected and rejected", async ({ p
   expect((await response.json()).reason).toBe("instr_automated_browser");
   await expect(page.locator("#cp-status")).toContainText("Zugriff verweigert");
   expect((await context.cookies()).map((c) => c.name)).not.toContain("caddy_protector");
+});
+
+const AGENT_UA = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot";
+
+test("block_agents identified (default): agent User-Agent is rejected", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: AGENT_UA });
+  const page = await context.newPage();
+  const redeem = page.waitForResponse((r) => r.url().endsWith("/__caddy_protector/redeem"));
+  await page.goto(PROTECTED);
+  const response = await redeem;
+  expect(response.status()).toBe(403);
+  expect((await response.json()).reason).toBe("behavior_agent");
+  await expect(page.locator("#cp-status")).toContainText("Zugriff verweigert");
+  expect((await context.cookies()).map((c) => c.name)).not.toContain("caddy_protector");
+  await context.close();
+});
+
+test("block_agents none: agent User-Agent passes", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: AGENT_UA });
+  const page = await context.newPage();
+  await page.goto(`${AGENTS_NONE_URL}${PROTECTED}`);
+  await page.waitForURL("**/some/path?a=1&b=two");
+  await expect(page.locator("body")).toHaveText("protected ok");
+  expect((await context.cookies()).map((c) => c.name)).toContain("caddy_protector");
+  await context.close();
 });

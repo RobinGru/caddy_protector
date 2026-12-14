@@ -294,3 +294,80 @@ func TestBlockAutomatedBrowsersDirective(t *testing.T) {
 		t.Fatalf("JSON: %v %v", bb.BlockAutomatedBrowsers, err)
 	}
 }
+
+func TestBlockAgentsAndBehaviorDirectives(t *testing.T) {
+	parse := func(input string) (*CaddyProtector, error) {
+		bb := &CaddyProtector{}
+		return bb, bb.UnmarshalCaddyfile(caddyfile.NewTestDispenser(input))
+	}
+	for _, tt := range []struct {
+		input    string
+		agents   string
+		behavior bool
+		err      bool
+	}{
+		{"caddy_protector {\n\tblock_agents none\n}\n", "none", false, false},
+		{"caddy_protector {\n\tblock_agents all\n\tblock_automated_behavior\n}\n", "all", true, false},
+		{"caddy_protector {\n\tblock_automated_behavior false\n}\n", "", false, false},
+		{"caddy_protector {\n\tblock_automated_behavior true\n}\n", "", true, false},
+		{"caddy_protector {\n\tblock_automated_behavior maybe\n}\n", "", false, true},
+		{"caddy_protector {\n\tblock_automated_behavior true false\n}\n", "", false, true},
+		{"caddy_protector {\n\tblock_agents\n}\n", "", false, true},
+		{"caddy_protector {\n\tblock_agents none all\n}\n", "", false, true},
+	} {
+		bb, err := parse(tt.input)
+		if (err != nil) != tt.err || (err == nil && (bb.BlockAgents != tt.agents || bb.BlockAutomatedBehavior != tt.behavior)) {
+			t.Fatalf("%q: %q %v, err %v", tt.input, bb.BlockAgents, bb.BlockAutomatedBehavior, err)
+		}
+	}
+
+	var bb CaddyProtector
+	if err := json.Unmarshal([]byte(`{"block_agents":"all","block_automated_behavior":true}`), &bb); err != nil ||
+		bb.BlockAgents != "all" || !bb.BlockAutomatedBehavior {
+		t.Fatalf("JSON: %q %v, err %v", bb.BlockAgents, bb.BlockAutomatedBehavior, err)
+	}
+	for in, want := range map[string]int{"": 1, "identified": 1, "none": 0, "all": 2} {
+		if got, err := parseBlockAgents(in); err != nil || got != want {
+			t.Fatalf("parseBlockAgents(%q) = %d, %v", in, got, err)
+		}
+	}
+	if _, err := parseBlockAgents("some"); err == nil || !strings.Contains(err.Error(), "block_agents") {
+		t.Fatalf("invalid value accepted: %v", err)
+	}
+}
+
+func TestBehaviorReplayStoreIsShared(t *testing.T) {
+	a := &CaddyProtector{challengeKey: []byte("shared-behavior-test-key")}
+	b := &CaddyProtector{challengeKey: []byte("shared-behavior-test-key")}
+	other := &CaddyProtector{challengeKey: []byte("other-behavior-test-key")}
+	storeA, err := a.acquireBehaviorReplayStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeB, err := b.acquireBehaviorReplayStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeOther, err := other.acquireBehaviorReplayStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if consumed, _ := storeA.TryConsume("digest", time.Minute, now); !consumed {
+		t.Fatal("first digest not consumed")
+	}
+	if consumed, _ := storeB.TryConsume("digest", time.Minute, now); consumed {
+		t.Fatal("instances with the same secret must share the replay store")
+	}
+	if consumed, _ := storeOther.TryConsume("digest", time.Minute, now); !consumed {
+		t.Fatal("other secret must have its own store")
+	}
+	for _, bb := range []*CaddyProtector{a, b, other} {
+		if err := bb.releaseShared(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if a.behaviorKey != "" {
+		t.Fatal("behavior key not released")
+	}
+}
