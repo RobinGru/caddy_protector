@@ -15,7 +15,7 @@ Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jed
 
 ```sh
 GO_TOOLCHAIN=go$(go mod edit -json | jq -r .Go)
-GOTOOLCHAIN=$GO_TOOLCHAIN go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+GOTOOLCHAIN=$GO_TOOLCHAIN go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 GOTOOLCHAIN=$GO_TOOLCHAIN go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7
 export PATH="$(go env GOPATH)/bin:$PATH"
 
