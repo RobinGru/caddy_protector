@@ -1,0 +1,16 @@
+Caddy Protector
+Copyright 2026 RobinGru. Lizenz: Apache License 2.0 (LICENSE).
+
+Dieses Projekt enthält folgende Drittkomponenten:
+
+1. internal/capcore
+   Go-Port der serverseitigen Logik von capjs-core 0.1.25 aus
+   https://github.com/tiagozip/cap (Copyright 2025 Tiago, Apache License 2.0).
+   Challenge- und Token-Format sind byte-kompatibel zum Original; die
+   Portierung nach Go ist eine Änderung des Originals. Der Cap-Quellbaum
+   enthält keine NOTICE-Datei.
+
+2. third_party/hashwx/hashwx.wasm
+   Unveränderte Kopie von tevador/hashwx
+   (https://github.com/tevador/hashwx), LGPL-3.0. Herkunft, Prüfsumme und
+   Austausch/Neubau: third_party/hashwx/README.md.

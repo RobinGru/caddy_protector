@@ -19,9 +19,8 @@ const (
 )
 
 type outboundPolicy struct {
-	kind            string
-	origin          *url.URL
-	capVerification bool
+	kind   string
+	origin *url.URL
 }
 
 type redirectRejection struct {
@@ -33,12 +32,12 @@ func (e *redirectRejection) Error() string {
 	return e.kind + "-Weiterleitung abgelehnt: " + e.reason
 }
 
-func (bb *CaddyProtector) newOutboundHTTPClient(kind, rawURL string, capVerification bool, timeout time.Duration) (*http.Client, error) {
+func (bb *CaddyProtector) newOutboundHTTPClient(kind, rawURL string, timeout time.Duration) (*http.Client, error) {
 	origin, err := url.Parse(rawURL)
 	if err != nil {
 		return nil, fmt.Errorf("%s_url konnte nicht gelesen werden", kind)
 	}
-	policy := outboundPolicy{kind: kind, origin: origin, capVerification: capVerification}
+	policy := outboundPolicy{kind: kind, origin: origin}
 	if err := policy.validateInitialURL(); err != nil {
 		return nil, err
 	}
@@ -70,14 +69,6 @@ func (p outboundPolicy) validateInitialURL() error {
 }
 
 func (p outboundPolicy) validateRedirectURL(target *url.URL) error {
-	if p.capVerification {
-		if p.origin.Scheme == httpsScheme && target.Scheme != httpsScheme {
-			return &redirectRejection{kind: p.kind, reason: "Weiterleitung von HTTPS zu HTTP ist nicht erlaubt"}
-		}
-		if !sameOrigin(p.origin, target) {
-			return &redirectRejection{kind: p.kind, reason: "Weiterleitung zu einer anderen Herkunft ist nicht erlaubt"}
-		}
-	}
 	if err := p.validateURL(target, false); err != nil {
 		return &redirectRejection{kind: p.kind, reason: err.Error()}
 	}

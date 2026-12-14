@@ -25,8 +25,20 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 	if bb.AllowFor == 0 {
 		bb.AllowFor = caddy.Duration(defaultAllowFor)
 	}
-	if bb.VerifyPath == "" {
-		bb.VerifyPath = defaultVerifyPath
+	if bb.EndpointPrefix == "" {
+		bb.EndpointPrefix = defaultEndpointPrefix
+	}
+	if bb.Difficulty == 0 {
+		bb.Difficulty = defaultDifficulty
+	}
+	if bb.ChallengeRateLimit == 0 {
+		bb.ChallengeRateLimit = defaultChallengeRateLimit
+	}
+	if bb.CookieMaxRequestsPerMinute == 0 {
+		bb.CookieMaxRequestsPerMinute = defaultCookieMaxRequestsPerMinute
+	}
+	if bb.CookieMaxIPs == 0 {
+		bb.CookieMaxIPs = defaultCookieMaxIPs
 	}
 	if bb.CookieName == "" {
 		bb.CookieName = defaultCookieName
@@ -46,7 +58,6 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 	if err := bb.Validate(); err != nil {
 		return err
 	}
-	bb.resetVerifyRateLimits()
 
 	challengeTemplate, err := bb.loadChallengeTemplate()
 	if err != nil {
@@ -77,6 +88,10 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 		bb.logCountryDBLoaded("initial", countryDB)
 	}
 
+	if err := bb.startGate(ctx.Context); err != nil {
+		return err
+	}
+
 	refreshCtx, stopRefresh := context.WithCancel(ctx.Context)
 	bb.stopRefresh = stopRefresh
 	if time.Duration(bb.WhitelistRefresh) > 0 && (bb.WhitelistFile != "" || bb.WhitelistURL != "") {
@@ -94,9 +109,11 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 
 	bb.logger.Info("CaddyProtector-Modul erfolgreich initialisiert",
 		zap.Duration("allow_for", time.Duration(bb.AllowFor)),
-		zap.String("verify_path", bb.VerifyPath),
-		zap.String("cap_api_url", redactHeaderURLForLog(bb.CapAPIURL)),
-		zap.String("cap_site_key", bb.CapSiteKey),
+		zap.String("endpoint_prefix", bb.EndpointPrefix),
+		zap.Uint64("difficulty", bb.Difficulty),
+		zap.Int("challenge_rate_limit", bb.ChallengeRateLimit),
+		zap.Int("cookie_max_requests_per_minute", bb.CookieMaxRequestsPerMinute),
+		zap.Int("cookie_max_ips", bb.CookieMaxIPs),
 		zap.String("cookie_name", bb.CookieName),
 		zap.String("cookie_path", bb.CookiePath),
 		zap.String("cookie_domain", bb.CookieDomain),
@@ -148,24 +165,31 @@ func (bb *CaddyProtector) Validate() error {
 	if time.Duration(bb.AllowFor) <= 0 {
 		return fmt.Errorf("allow_for muss größer als 0 sein")
 	}
-	if strings.TrimSpace(bb.CapSiteKey) == "" {
-		return fmt.Errorf("cap_site_key darf nicht leer sein")
-	}
-	if strings.TrimSpace(bb.CapSecretKey) == "" {
-		return fmt.Errorf("cap_secret_key darf nicht leer sein")
+	if len(bb.Secret) < minSecretBytes || strings.TrimSpace(bb.Secret) != bb.Secret {
+		return fmt.Errorf("secret muss mindestens %d Byte lang sein und darf keine führenden oder abschließenden Leerzeichen enthalten", minSecretBytes)
 	}
 	if bb.BypassAPIKey != "" && (len(bb.BypassAPIKey) < 32 || strings.TrimSpace(bb.BypassAPIKey) != bb.BypassAPIKey) {
 		return fmt.Errorf("bypass_api_key muss mindestens 32 Byte lang sein und darf keine führenden oder abschließenden Leerzeichen enthalten")
 	}
-	if err := validateRemoteURL("cap_api_url", bb.CapAPIURL); err != nil {
-		return err
+	if len(bb.EndpointPrefix) < 2 || bb.EndpointPrefix[0] != '/' || bb.EndpointPrefix[len(bb.EndpointPrefix)-1] != '/' {
+		return fmt.Errorf("endpoint_prefix muss mit '/' beginnen und enden")
 	}
-	secretMaterial := []byte(bb.CapSecretKey)
+	if bb.Difficulty < 1 || bb.Difficulty > maxDifficulty {
+		return fmt.Errorf("difficulty muss zwischen 1 und %d liegen", maxDifficulty)
+	}
+	if bb.ChallengeRateLimit < 1 || bb.ChallengeRateLimit > maxRateLimitPerMinute {
+		return fmt.Errorf("challenge_rate_limit muss zwischen 1 und %d liegen", maxRateLimitPerMinute)
+	}
+	if bb.CookieMaxRequestsPerMinute < 1 {
+		return fmt.Errorf("cookie_max_requests_per_minute muss mindestens 1 sein")
+	}
+	if bb.CookieMaxIPs < 1 {
+		return fmt.Errorf("cookie_max_ips muss mindestens 1 sein")
+	}
+	secretMaterial := []byte(bb.Secret)
 	bb.returnStateMACKey = deriveMACKey(returnStateContext, secretMaterial)
 	bb.cookieMACKey = deriveMACKey(cookieMACContext, secretMaterial)
-	if bb.VerifyPath == "" || bb.VerifyPath[0] != '/' {
-		return fmt.Errorf("verify_path muss mit '/' beginnen")
-	}
+	bb.challengeKey = deriveMACKey(capChallengeContext, secretMaterial)
 	if bb.CookieName == "" {
 		return fmt.Errorf("cookie_name darf nicht leer sein")
 	}

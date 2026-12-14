@@ -2,22 +2,15 @@ package caddyprotector
 
 import (
 	"crypto/subtle"
-	"mime"
 	"net/http"
 	"net/netip"
 	"net/url"
-	"path"
-	"strings"
 
+	"github.com/RobinGru/caddy_protector/v2/internal/gate"
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/modules/caddyhttp"
 	"go.uber.org/zap"
-
-	_ "embed"
 )
-
-//go:embed challenge_template.html
-var defaultHTML string
 
 // ServeHTTP prüft den Challenge-Status oder liefert eine Challenge-Seite aus.
 func (bb *CaddyProtector) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) error {
@@ -29,17 +22,8 @@ func (bb *CaddyProtector) ServeHTTP(w http.ResponseWriter, r *http.Request, next
 		zap.String("requested_url", redactURLForLog(r.URL)),
 	)
 
-	if r.URL.Path == bb.VerifyPath {
-		if r.Method != http.MethodPost {
-			logger.Warn("Verify-Endpunkt wurde mit nicht erlaubter Methode aufgerufen", zap.String("allowed_method", http.MethodPost))
-			w.Header().Set("Allow", http.MethodPost)
-			http.Error(w, "HTTP-Methode nicht erlaubt", http.StatusMethodNotAllowed)
-			return nil
-		}
-		return bb.handleVerify(w, r)
-	}
 	apiKeys := r.Header.Values("X-API-Key")
-	if bb.BypassAPIKey != "" && len(apiKeys) == 1 && subtle.ConstantTimeCompare([]byte(apiKeys[0]), []byte(bb.BypassAPIKey)) == 1 {
+	if bb.BypassAPIKey != "" && !bb.gate.Handles(r.URL.Path) && len(apiKeys) == 1 && subtle.ConstantTimeCompare([]byte(apiKeys[0]), []byte(bb.BypassAPIKey)) == 1 {
 		return next.ServeHTTP(w, r)
 	}
 	if match, ok := bb.matchRequestRules(r); ok {
@@ -80,12 +64,17 @@ func (bb *CaddyProtector) ServeHTTP(w http.ResponseWriter, r *http.Request, next
 		return nil
 	}
 
+	if bb.gate.Handles(r.URL.Path) {
+		bb.gate.ServeEndpoint(w, r, clientIP)
+		return nil
+	}
+
 	if clientAddrErr == nil && bb.isAllowlisted(clientAddr) {
 		logger.Debug("Client-IP steht auf der Allowlist")
 		return next.ServeHTTP(w, r)
 	}
 
-	if bb.hasValidAllowCookie(r) {
+	if bb.gate.CheckCookie(r, clientIP) {
 		logger.Debug("Client hat ein gültiges Freigabe-Cookie")
 		return next.ServeHTTP(w, r)
 	}
@@ -94,31 +83,8 @@ func (bb *CaddyProtector) ServeHTTP(w http.ResponseWriter, r *http.Request, next
 	return bb.serveChallenge(w, r)
 }
 
-func isJSONContentType(contentType string) bool {
-	mediaType, _, err := mime.ParseMediaType(contentType)
-	return err == nil && strings.EqualFold(mediaType, "application/json")
-}
-
 func safeReturnPathFrom(returnPath string) string {
-	if returnPath == "" || returnPath[0] != '/' || strings.HasPrefix(returnPath, "//") {
-		return "/"
-	}
-	// Pfad-Traversal verhindern mit path.Clean
-	parts := strings.SplitN(returnPath, "?", 2)
-	rawPath := parts[0]
-	hasTrailingSlash := len(rawPath) > 1 && rawPath[len(rawPath)-1] == '/'
-	cleanPath := path.Clean(rawPath)
-	if cleanPath == "." || !strings.HasPrefix(cleanPath, "/") {
-		return "/"
-	}
-	// path.Clean entfernt den trailing Slash; wir stellen ihn wieder her, falls vorhanden
-	if hasTrailingSlash && cleanPath[len(cleanPath)-1] != '/' {
-		cleanPath += "/"
-	}
-	if len(parts) > 1 {
-		return cleanPath + "?" + parts[1]
-	}
-	return cleanPath
+	return gate.SafeReturnPath(returnPath)
 }
 
 func safeReturnPath(r *http.Request) string {

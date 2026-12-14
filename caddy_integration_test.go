@@ -17,7 +17,7 @@ func TestCaddyIntegration(t *testing.T) {
 	binary := buildIntegrationCaddy(t)
 	assertRegisteredModule(t, binary)
 
-	cap := newSyntheticCapService(t)
+	lists := newSyntheticListService(t)
 	upstream := newRecordingUpstream(t)
 	port := reserveLoopbackPort(t)
 	dir := t.TempDir()
@@ -27,14 +27,12 @@ func TestCaddyIntegration(t *testing.T) {
 
 	writeIntegrationConfig(t, initialConfig, integrationConfig{
 		ListenPort:       port,
-		CapURL:           cap.URL,
 		UpstreamURL:      upstream.URL,
-		AllowlistURL:     cap.URL + "/allowlist",
+		AllowlistURL:     lists.URL + "/allowlist",
 		AllowlistRefresh: true,
 	})
 	writeIntegrationConfig(t, replacementConfig, integrationConfig{
 		ListenPort:  port,
-		CapURL:      cap.URL,
 		UpstreamURL: upstream.URL,
 		AllowlistIP: "127.0.0.1",
 	})
@@ -54,21 +52,25 @@ func TestCaddyIntegration(t *testing.T) {
 	if upstream.Count() != 0 {
 		t.Fatalf("upstream received %d requests before verification", upstream.Count())
 	}
-	state := challengeState(t, challengeBody)
+	config := parseChallengePage(t, challengeBody)
 
-	verifyResponse := postVerification(t, client, fmt.Sprintf("http://127.0.0.1:%d/verify", port), state)
+	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
+	wasm := getIntegrationResponse(t, client, baseURL+config.WASMURL)
+	if wasm.StatusCode != http.StatusOK || wasm.Header.Get("Content-Type") != "application/wasm" {
+		t.Fatalf("wasm asset = status %d, type %q", wasm.StatusCode, wasm.Header.Get("Content-Type"))
+	}
+	readIntegrationBody(t, wasm)
+
+	verifyResponse := solveAndRedeem(t, client, baseURL, config)
 	defer verifyResponse.Body.Close()
 	if verifyResponse.StatusCode != http.StatusOK {
-		t.Fatalf("verification status = %d", verifyResponse.StatusCode)
+		t.Fatalf("redeem status = %d", verifyResponse.StatusCode)
 	}
 	if len(verifyResponse.Cookies()) == 0 {
-		t.Fatal("verification did not set an allow cookie")
-	}
-	if cap.Verifications() != 1 {
-		t.Fatalf("synthetic Cap verifications = %d, want 1", cap.Verifications())
+		t.Fatal("redeem did not set an allow cookie")
 	}
 	if upstream.Count() != 0 {
-		t.Fatalf("upstream received verification request")
+		t.Fatalf("upstream received redeem request")
 	}
 
 	allowed := getIntegrationResponse(t, client, protectedURL)
@@ -100,12 +102,8 @@ func TestCaddyIntegration(t *testing.T) {
 	if upstream.Count() != 2 {
 		t.Fatalf("upstream requests after allowlist bypass = %d, want 2", upstream.Count())
 	}
-	if cap.Verifications() != 1 {
-		t.Fatalf("allowlisted request unexpectedly verified by Cap")
-	}
-
-	if cap.AllowlistLoads() != 1 {
-		t.Fatalf("allowlist refresh was not loaded exactly once before reload: loads = %d, want 1", cap.AllowlistLoads())
+	if lists.AllowlistLoads() != 1 {
+		t.Fatalf("allowlist refresh was not loaded exactly once before reload: loads = %d, want 1", lists.AllowlistLoads())
 	}
 
 	if output, err := exec.Command(binary, "reload", "--config", invalidConfig, "--adapter", "caddyfile").CombinedOutput(); err == nil {

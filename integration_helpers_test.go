@@ -4,6 +4,7 @@ package caddyprotector
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,13 +20,16 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/RobinGru/caddy_protector/v2/internal/capcore"
+	"github.com/RobinGru/caddy_protector/v2/internal/gate/gatetest"
+	"github.com/RobinGru/caddy_protector/v2/internal/hashwx"
 )
 
 const integrationCaddyVersion = "v2.11.9"
 
 type integrationConfig struct {
 	ListenPort       int
-	CapURL           string
 	UpstreamURL      string
 	AllowlistURL     string
 	AllowlistRefresh bool
@@ -35,7 +39,7 @@ type integrationConfig struct {
 func writeIntegrationConfig(t *testing.T, path string, config integrationConfig) {
 	t.Helper()
 	var options strings.Builder
-	fmt.Fprintf(&options, "    cap_api_url %s\n    cap_site_key synthetic-site\n    cap_secret_key synthetic-secret\n    cookie_secure false\n    verify_path /verify\n    deny_path_prefix /blocked\n", config.CapURL)
+	options.WriteString("    secret integration-secret-0123456789abcdef\n    difficulty 40\n    cookie_secure false\n    deny_path_prefix /blocked\n")
 	if config.AllowlistURL != "" {
 		fmt.Fprintf(&options, "    whitelist_url %s\n", config.AllowlistURL)
 	}
@@ -64,7 +68,7 @@ func buildIntegrationCaddy(t *testing.T) string {
 	if runtime.GOOS == "windows" {
 		output += ".exe"
 	}
-	command := exec.Command(xcaddy, "build", integrationCaddyVersion, "--output", output, "--with", "github.com/RobinGru/caddy_protector=.")
+	command := exec.Command(xcaddy, "build", integrationCaddyVersion, "--output", output, "--with", "github.com/RobinGru/caddy_protector/v2=.")
 	command.Dir = repositoryRoot(t)
 	if result, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("build Caddy %s with local module: %v\n%s", integrationCaddyVersion, err, result)
@@ -187,40 +191,67 @@ func readIntegrationBody(t *testing.T, response *http.Response) string {
 	return string(body)
 }
 
-var challengeConfigPattern = regexp.MustCompile(`window\.__BOT_BARRIER__ = (\{.*\});`)
+var challengeConfigPattern = regexp.MustCompile(`(?s)<script type="application/json" id="caddy-protector-config"[^>]*>(.*?)</script>`)
 
-func challengeState(t *testing.T, body string) string {
+type challengePageConfig struct {
+	Endpoint string `json:"endpoint"`
+	State    string `json:"state"`
+	WASMURL  string `json:"wasmURL"`
+}
+
+func parseChallengePage(t *testing.T, body string) challengePageConfig {
 	t.Helper()
 	matches := challengeConfigPattern.FindStringSubmatch(body)
 	if len(matches) != 2 {
-		t.Fatal("challenge response did not contain verification state")
+		t.Fatal("challenge response did not contain the widget configuration")
 	}
-	var config struct {
-		State string `json:"state"`
-	}
+	var config challengePageConfig
 	if err := json.Unmarshal([]byte(matches[1]), &config); err != nil {
 		t.Fatalf("decode challenge configuration: %v", err)
 	}
-	if config.State == "" {
-		t.Fatal("challenge response contained an empty verification state")
+	if config.State == "" || config.Endpoint == "" {
+		t.Fatal("challenge configuration is incomplete")
 	}
-	return config.State
+	return config
 }
 
-func postVerification(t *testing.T, client *http.Client, rawURL, state string) *http.Response {
+func postIntegrationJSON(t *testing.T, client *http.Client, rawURL string, payload []byte) *http.Response {
 	t.Helper()
-	payload, err := json.Marshal(map[string]string{"token": "synthetic-token", "state": state})
-	if err != nil {
-		t.Fatalf("encode verification payload: %v", err)
-	}
 	request, err := http.NewRequest(http.MethodPost, rawURL, bytes.NewReader(payload))
 	if err != nil {
-		t.Fatalf("create verification request: %v", err)
+		t.Fatalf("create request: %v", err)
 	}
 	request.Header.Set("Content-Type", "application/json")
 	response, err := client.Do(request)
 	if err != nil {
-		t.Fatalf("send verification request: %v", err)
+		t.Fatalf("send request: %v", err)
 	}
 	return response
+}
+
+// solveAndRedeem performs the widget's protocol against the running Caddy:
+// fetch a challenge, solve it with the hashwx reference implementation and
+// redeem it. The cookie lands in client's jar when it succeeds.
+func solveAndRedeem(t *testing.T, client *http.Client, baseURL string, config challengePageConfig) *http.Response {
+	t.Helper()
+	pool, err := hashwx.NewPool(t.Context(), 2)
+	if err != nil {
+		t.Fatalf("create hashwx pool: %v", err)
+	}
+	defer pool.Close(context.Background())
+
+	response := postIntegrationJSON(t, client, baseURL+config.Endpoint+"challenge", []byte(`{}`))
+	challengeBody := readIntegrationBody(t, response)
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("challenge status = %d: %s", response.StatusCode, challengeBody)
+	}
+	var challenge capcore.Challenge
+	if err := json.Unmarshal([]byte(challengeBody), &challenge); err != nil {
+		t.Fatalf("decode challenge: %v", err)
+	}
+	solutions, err := gatetest.Solve(t.Context(), pool, challenge)
+	if err != nil {
+		t.Fatalf("solve challenge: %v", err)
+	}
+	return postIntegrationJSON(t, client, baseURL+config.Endpoint+"redeem", gatetest.RedeemBody(challenge.Token, solutions, config.State))
 }

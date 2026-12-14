@@ -1,11 +1,7 @@
 package caddyprotector
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,94 +9,7 @@ import (
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 )
-
-func TestVerifyCapTokenRejectsCrossOriginRedirectWithoutCredentials(t *testing.T) {
-	received := make(chan string, 1)
-	target := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		received <- string(body)
-		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(target.Close)
-
-	source := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
-	}))
-	t.Cleanup(source.Close)
-
-	bb := newBaseTestProtector(t, "https://cap.example.com")
-	bb.testOutboundTransport = tlsServerTransport(t, source)
-	ok, err := bb.verifyCapToken(context.Background(), "cap-token")
-	if err == nil || ok || !strings.Contains(err.Error(), "Weiterleitung zu einer anderen Herkunft") {
-		t.Fatalf("verifyCapToken() = (%t, %v)", ok, err)
-	}
-	if strings.Contains(err.Error(), "cap-secret") || strings.Contains(err.Error(), "cap-token") {
-		t.Fatalf("verifyCapToken() leaked sensitive data: %v", err)
-	}
-	select {
-	case body := <-received:
-		t.Fatalf("redirect target received request body: %q", body)
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
-func TestHandleVerifyRedirectFailureRedactsSensitiveData(t *testing.T) {
-	source := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "https://other.example.com/siteverify", http.StatusTemporaryRedirect)
-	}))
-	t.Cleanup(source.Close)
-
-	bb := newBaseTestProtector(t, "https://cap.example.com")
-	bb.testOutboundTransport = tlsServerTransport(t, source)
-	core, logs := observer.New(zap.ErrorLevel)
-	bb.logger = zap.New(core)
-	state := mustReturnState(t, bb, "/protected")
-	body, err := json.Marshal(verifyRequest{Token: "cap-token", State: state})
-	if err != nil {
-		t.Fatalf("json.Marshal() error = %v", err)
-	}
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, defaultVerifyPath, bytes.NewReader(body))
-	req.Header.Set("Content-Type", "application/json")
-	rr := httptest.NewRecorder()
-	if err := bb.handleVerify(rr, req); err != nil {
-		t.Fatalf("handleVerify() error = %v", err)
-	}
-	if rr.Code != http.StatusBadGateway {
-		t.Fatalf("Status = %d", rr.Code)
-	}
-	entries := logs.FilterMessage("Cap-Siteverify fehlgeschlagen").All()
-	if len(entries) != 1 {
-		t.Fatalf("redirect failure log entries = %d", len(entries))
-	}
-	diagnostic := fmt.Sprint(entries[0].ContextMap()["error"])
-	for _, sensitive := range []string{"cap-secret", "cap-token", state} {
-		if strings.Contains(diagnostic, sensitive) {
-			t.Fatalf("redirect failure diagnostic leaked sensitive data: %q", diagnostic)
-		}
-	}
-}
-
-func TestVerifyCapTokenRejectsHTTPSDowngrade(t *testing.T) {
-	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Fatal("HTTP redirect target must not receive a request")
-	}))
-	t.Cleanup(target.Close)
-
-	source := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, target.URL, http.StatusPermanentRedirect)
-	}))
-	t.Cleanup(source.Close)
-
-	bb := newBaseTestProtector(t, "https://cap.example.com")
-	bb.testOutboundTransport = tlsServerTransport(t, source)
-	ok, err := bb.verifyCapToken(context.Background(), "cap-token")
-	if err == nil || ok || !strings.Contains(err.Error(), "Weiterleitung von HTTPS zu HTTP") {
-		t.Fatalf("verifyCapToken() = (%t, %v)", ok, err)
-	}
-}
 
 func TestFetchURLBytesRejectsRedirectToNonPublicAddress(t *testing.T) {
 	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

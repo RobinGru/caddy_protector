@@ -1,4 +1,4 @@
-// Package caddyprotector provides a Cap-protected HTTP middleware module for Caddy.
+// Package caddyprotector provides a HTTP middleware with a built-in proof-of-work challenge module for Caddy.
 package caddyprotector
 
 import (
@@ -85,12 +85,22 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 			return d.Errf("ungültige allow_for-Dauer: %v", err)
 		}
 		bb.AllowFor = caddy.Duration(duration)
-	case "cap_api_url":
-		bb.CapAPIURL = arg
-	case "cap_site_key":
-		bb.CapSiteKey = arg
-	case "cap_secret_key":
-		bb.CapSecretKey = arg
+	case "secret":
+		bb.Secret = arg
+	case "endpoint_prefix":
+		bb.EndpointPrefix = arg
+	case "difficulty":
+		value, err := strconv.ParseUint(arg, 10, 64)
+		if err != nil {
+			return d.Errf("ungültiger difficulty-Wert: %v", err)
+		}
+		bb.Difficulty = value
+	case "challenge_rate_limit":
+		return parseIntOption(d, param, arg, &bb.ChallengeRateLimit)
+	case "cookie_max_requests_per_minute":
+		return parseIntOption(d, param, arg, &bb.CookieMaxRequestsPerMinute)
+	case "cookie_max_ips":
+		return parseIntOption(d, param, arg, &bb.CookieMaxIPs)
 	case "bypass_api_key":
 		bb.BypassAPIKey = arg
 	case "cookie_name":
@@ -113,8 +123,6 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 		bb.CookieHTTPOnly = &value
 	case "cookie_same_site":
 		bb.CookieSameSite = arg
-	case "verify_path":
-		bb.VerifyPath = arg
 	case "deny_path_prefix":
 		bb.DenyPathPrefixes = append(bb.DenyPathPrefixes, arg)
 	case "deny_query_substring":
@@ -156,6 +164,15 @@ func (bb *CaddyProtector) setCaddyfileOption(d *caddyfile.Dispenser, param, arg 
 	default:
 		return d.Errf("unbekannte Option: %s", param)
 	}
+	return nil
+}
+
+func parseIntOption(d *caddyfile.Dispenser, name, arg string, target *int) error {
+	value, err := strconv.Atoi(arg)
+	if err != nil {
+		return d.Errf("ungültiger %s-Wert: %v", name, err)
+	}
+	*target = value
 	return nil
 }
 

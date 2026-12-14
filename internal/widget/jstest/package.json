@@ -1,0 +1,8 @@
+{
+  "name": "widget-jstest",
+  "private": true,
+  "description": "Dev-only test: widget solver vs. original capjs-core validateChallenge",
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "devDependencies": { "capjs-core": "0.1.25" }
+}

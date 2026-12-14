@@ -1,0 +1,202 @@
+[
+  {
+    "seed": "0000000000000000000000000000000000000000000000000000000000000000",
+    "nonce": "0",
+    "hash": "3226424512970628976"
+  },
+  {
+    "seed": "0000000000000000000000000000000000000000000000000000000000000000",
+    "nonce": "1",
+    "hash": "4224107059227600805"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "1",
+    "hash": "5917677167170053714"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "65536",
+    "hash": "10677481948048741800"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "2",
+    "hash": "14992084423531905095"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "9223372036854775808",
+    "hash": "9704015939048989645"
+  },
+  {
+    "seed": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+    "nonce": "65535",
+    "hash": "15625174593875205096"
+  },
+  {
+    "seed": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb",
+    "nonce": "123456789012345",
+    "hash": "2037151836365856925"
+  },
+  {
+    "seed": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d",
+    "nonce": "65536",
+    "hash": "3346288076672454367"
+  },
+  {
+    "seed": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d",
+    "nonce": "2",
+    "hash": "17246834059379065390"
+  },
+  {
+    "seed": "d6e0ff2b7a534a9750d13545971476557164f72cb92ad74be7f145491ec4acf4",
+    "nonce": "4294967296",
+    "hash": "8285249066879201194"
+  },
+  {
+    "seed": "d6e0ff2b7a534a9750d13545971476557164f72cb92ad74be7f145491ec4acf4",
+    "nonce": "4294967296",
+    "hash": "8285249066879201194"
+  },
+  {
+    "seed": "8644ee60b5525bca9afb2f238716e7bb72527d78df0224aa8b6dfd8d80979402",
+    "nonce": "9223372036854775807",
+    "hash": "3246055731357257883"
+  },
+  {
+    "seed": "8644ee60b5525bca9afb2f238716e7bb72527d78df0224aa8b6dfd8d80979402",
+    "nonce": "18446744073709551614",
+    "hash": "5659515031138424488"
+  },
+  {
+    "seed": "7c87c3b8f2da19fe841e74b9bbcbd5109643f0ff2214601b5129210de8082bda",
+    "nonce": "9223372036854775808",
+    "hash": "9142554925179833409"
+  },
+  {
+    "seed": "7c87c3b8f2da19fe841e74b9bbcbd5109643f0ff2214601b5129210de8082bda",
+    "nonce": "0",
+    "hash": "10120002593927293770"
+  },
+  {
+    "seed": "aec6c4d3f45ed9fb525bbca6c8dd10bb423e77a3c4f050160ad0ca349a4c7e50",
+    "nonce": "18446744073709551614",
+    "hash": "11448694149704241286"
+  },
+  {
+    "seed": "aec6c4d3f45ed9fb525bbca6c8dd10bb423e77a3c4f050160ad0ca349a4c7e50",
+    "nonce": "65535",
+    "hash": "6277490666843863396"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "0",
+    "hash": "16801415091828576008"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "1",
+    "hash": "16013602286577308759"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "2",
+    "hash": "14992084423531905095"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "65535",
+    "hash": "14991195372420080506"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "65536",
+    "hash": "133393335287773335"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "4294967296",
+    "hash": "402871465583434490"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "9223372036854775807",
+    "hash": "17181049752857927980"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "9223372036854775808",
+    "hash": "9704015939048989645"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "18446744073709551614",
+    "hash": "16391624440726459348"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "18446744073709551615",
+    "hash": "14499835067582423211"
+  },
+  {
+    "seed": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "nonce": "123456789012345",
+    "hash": "6793153524409543540"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "0",
+    "hash": "11875071403614618992"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "1",
+    "hash": "5917677167170053714"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "2",
+    "hash": "333217589715004923"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "65535",
+    "hash": "5114811476711662169"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "65536",
+    "hash": "10677481948048741800"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "4294967296",
+    "hash": "2985846144498575990"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "9223372036854775807",
+    "hash": "7419235991316297436"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "9223372036854775808",
+    "hash": "6308321203896001494"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "18446744073709551614",
+    "hash": "8390106674825522732"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "18446744073709551615",
+    "hash": "4928025382987393341"
+  },
+  {
+    "seed": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "nonce": "123456789012345",
+    "hash": "8853480382656908529"
+  }
+]

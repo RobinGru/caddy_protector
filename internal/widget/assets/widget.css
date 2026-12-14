@@ -1,0 +1,49 @@
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: Canvas;
+  color: CanvasText;
+}
+.cp-card {
+  width: min(100%, 26rem);
+  min-height: 9rem; /* reserved space: no layout shift between states */
+  padding: 1.75rem;
+  border: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
+  border-radius: 0.75rem;
+  text-align: center;
+}
+.cp-card h1 { margin: 0 0 1rem; font-size: 1.15rem; }
+.cp-status { margin: 0 0 1rem; min-height: 3em; }
+.cp-progress {
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  appearance: none;
+  border: 0;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, CanvasText 15%, transparent);
+  overflow: hidden;
+}
+.cp-progress::-webkit-progress-bar { background: transparent; }
+.cp-progress::-webkit-progress-value { background: AccentColor; transition: width 0.2s linear; }
+.cp-progress::-moz-progress-bar { background: AccentColor; }
+.cp-progress[hidden], .cp-retry[hidden] { display: none; }
+.cp-retry {
+  font: inherit;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.cp-failed .cp-status { color: color-mix(in srgb, red 70%, CanvasText); }
+@media (prefers-reduced-motion: reduce) {
+  .cp-progress::-webkit-progress-value { transition: none; }
+}

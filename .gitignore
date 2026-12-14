@@ -35,3 +35,4 @@ dist/
 tmp/
 !tools/challenge-src/dist/
 !tools/challenge-src/dist/challenge.bundle.js
+/tools/capvectors/node_modules

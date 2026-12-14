@@ -357,7 +357,7 @@ func (bb *CaddyProtector) fetchURLBytesLimited(ctx context.Context, kind, rawURL
 		return nil, fmt.Errorf("%s_url ist keine gültige Anfrage-URL", kind)
 	}
 
-	client, err := bb.newOutboundHTTPClient(kind, rawURL, false, 30*time.Second)
+	client, err := bb.newOutboundHTTPClient(kind, rawURL, 30*time.Second)
 	if err != nil {
 		return nil, err
 	}
