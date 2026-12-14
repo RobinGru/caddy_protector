@@ -49,13 +49,14 @@ func (s *streamRand) Err() error { return nil }
 type genGolden struct {
 	NowMs int64 `json:"nowMs"`
 	Cases []struct {
-		Seed    uint64   `json:"seed"`
-		Block   bool     `json:"block"`
-		Draws   int      `json:"draws"`
-		ID      string   `json:"id"`
-		Iat     int64    `json:"iat"`
-		Vars    []string `json:"vars"`
-		Binding struct {
+		Seed     uint64   `json:"seed"`
+		Block    bool     `json:"block"`
+		Behavior bool     `json:"behavior"`
+		Draws    int      `json:"draws"`
+		ID       string   `json:"id"`
+		Iat      int64    `json:"iat"`
+		Vars     []string `json:"vars"`
+		Binding  struct {
 			PV []int64 `json:"pv"`
 			SL []int64 `json:"sl"`
 			HS []int64 `json:"hs"`
@@ -80,16 +81,16 @@ func TestGenerateInstrMatchesOriginal(t *testing.T) {
 	if err := json.Unmarshal(data, &gold); err != nil {
 		t.Fatal(err)
 	}
-	if len(gold.Cases) < 20 {
+	if len(gold.Cases) < 48 {
 		t.Fatalf("golden has only %d cases", len(gold.Cases))
 	}
 	for _, c := range gold.Cases {
 		r := &streamRand{state: c.Seed}
-		g, err := generateInstr(r, gold.NowMs, c.Block)
+		g, err := generateInstr(r, gold.NowMs, c.Block, c.Behavior)
 		if err != nil {
 			t.Fatal(err)
 		}
-		name := fmt.Sprintf("seed=%d block=%v", c.Seed, c.Block)
+		name := fmt.Sprintf("seed=%d block=%v behavior=%v", c.Seed, c.Block, c.Behavior)
 		if r.draws != c.Draws {
 			t.Errorf("%s: %d random draws, original %d", name, r.draws, c.Draws)
 		}

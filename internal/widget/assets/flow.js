@@ -26,10 +26,10 @@ export async function attempt({ api, handlers, env, state, ui, texts }, ctl) {
   const contexts = [];
 
   try {
-    await Promise.all([...groups].map(async ([handler, items]) => {
-      const ctx = await handler.prepare(items, env);
-      contexts.push([handler, ctx]);
-      await Promise.all(items.map(async (item) => {
+    // Handlers with `after` are prepared at once but solved only when all other
+    // groups are done (their work, e.g. a behavior trace, should span that time).
+    const solveItems = (handler, items, ctx) =>
+      Promise.all(items.map(async (item) => {
         solutions[item.index] = await handler.solve(item.payload, ctx, (f) => {
           fractions[item.index] = f;
           report();
@@ -37,6 +37,19 @@ export async function attempt({ api, handlers, env, state, ui, texts }, ctl) {
         fractions[item.index] = 1;
         report();
       }));
+    const prepared = [...groups].map(async ([handler, items]) => {
+      const ctx = await handler.prepare(items, env);
+      contexts.push([handler, ctx]);
+      return [handler, items, ctx];
+    });
+    const main = Promise.all(prepared.map(async (p) => {
+      const [handler, items, ctx] = await p;
+      if (!handler.after) await solveItems(handler, items, ctx);
+    }));
+    await main;
+    await Promise.all(prepared.map(async (p) => {
+      const [handler, items, ctx] = await p;
+      if (handler.after) await solveItems(handler, items, ctx);
     }));
   } finally {
     contexts.forEach(([handler, ctx]) => handler.dispose(ctx));

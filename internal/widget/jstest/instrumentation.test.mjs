@@ -241,3 +241,40 @@ test("flow: instrumentation runs next to a hashwx fake and both solutions are re
   assert.deepEqual(redeemed, [{ nonce: 7 }, { instr: result }]);
   assert.equal(t.iframe.removed, true);
 });
+
+test("observe: early result ignored, finalize only on solve(), final result required", async () => {
+  const t = makeEnv();
+  const ctx = await instrumentation.prepare([{ payload: { blob: blobOf("x") } }], t.env);
+  while (!t.iframe.srcdoc) await tick();
+  t.send({ type: "cap:ready", nonce: "n1", observe: true });
+  t.send({ type: "cap:instr", nonce: "n1", early: true, result: { i: "n1", bh: null } });
+  await tick();
+  assert.equal(t.posted.length, 0); // not finalized before solve()
+  const solving = instrumentation.solve({}, ctx);
+  assert.deepEqual(t.posted[0][0], { type: "cap:finalize", nonce: "n1" });
+  t.send({ type: "cap:instr", nonce: "n1", early: true, result: { i: "n1", bh: null } });
+  const result = { i: "n1", state: {}, d: "{}", bh: { a: null } };
+  t.send({ type: "cap:instr", nonce: "n1", result });
+  assert.deepEqual(await solving, { instr: result });
+});
+
+test("no observe: a result without finalize is accepted and later solve() returns it", async () => {
+  const t = makeEnv();
+  const ctx = await instrumentation.prepare([{ payload: { blob: blobOf("x") } }], t.env);
+  while (!t.iframe.srcdoc) await tick();
+  const result = { i: "n1", state: {}, d: "{}" };
+  t.send({ type: "cap:ready", nonce: "n1", observe: false });
+  t.send({ type: "cap:instr", nonce: "n1", result });
+  assert.deepEqual(await instrumentation.solve({}, ctx), { instr: result });
+});
+
+test("observe: solve() before ready waits, finalizes at ready; early only -> 20 s timeout", async (c) => {
+  c.mock.timers.enable({ apis: ["setTimeout"] });
+  const t = await started();
+  assert.equal(t.posted.length, 0);
+  t.send({ type: "cap:ready", nonce: "n1", observe: true });
+  assert.equal(t.posted.length, 1);
+  t.send({ type: "cap:instr", nonce: "n1", early: true, result: { i: "n1", bh: null } });
+  c.mock.timers.tick(20000);
+  assert.deepEqual(await t.solving, { timeout: true });
+});

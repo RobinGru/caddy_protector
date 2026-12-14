@@ -43,6 +43,10 @@ type verdict struct {
 	Reason    string   // "" means accepted; else the capjs-core reason string
 	RiskFlags []string // detection flags, informative (also set when accepted)
 	BlockedBy []string // failed gating detection checks, informative unless Reason is instr_automated_browser
+	// Trace and Bound are the bound behavior trace and agent data of an
+	// accepted instrumentation result, input of evaluateBehavior.
+	Trace map[string]any
+	Bound *boundAgent
 }
 
 // mintEnv carries the dependencies Mint may use.
@@ -73,7 +77,7 @@ func newProtocols(cfg Config, h Hasher) []protocol {
 		hashwxProtocol{hasher: h, difficulty: cfg.Difficulty, count: cfg.Count, noncesPerHash: cfg.NoncesPerHash},
 	}
 	if cfg.Instrumentation {
-		ps = append(ps, instrumentationProtocol{block: cfg.BlockAutomatedBrowsers})
+		ps = append(ps, instrumentationProtocol{block: cfg.BlockAutomatedBrowsers, policy: *newBehaviorPolicy(cfg.Behavior)})
 	}
 	return ps
 }

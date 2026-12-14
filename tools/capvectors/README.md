@@ -70,3 +70,22 @@ node check-go-instr.mjs go-instr.json
 Playwright's headless browsers announce themselves, so with
 `blockAutomatedBrowsers` on the script answers `{blocked:true}`; the check
 expects exactly that path. Do not commit `go-instr.json`.
+
+## Behavior and agent detection (stage 3)
+
+- `gen-instr-diff.mjs` also covers `behavior: true` (12 seeds x block x behavior,
+  full text for three cases); `TestGenerateInstrMatchesOriginal` requires the
+  same script, binding and random draws.
+- `scenarios.mjs` lists the scripted inputs (`browser.mjs`: idle, moves, human,
+  direct, key), request header sets (incl. high/medium agent UAs) and policies.
+  `gen-instr-browser.mjs` mints with `behavior: {requireInteraction: false,
+  ...}`, drives Chromium and Firefox, calls the original `validateChallenge`
+  with `request.headers` and a replay check, and stores verdict, behavior and
+  agent in `instr-browser-fixtures.json`; `TestInstrBrowserFixtures` compares.
+- Reverse direction (Go-minted, original verdict compared with Go):
+
+```sh
+CAPCORE_GO_INSTR_OUT=$PWD/go-instr.json go test -count=1 -run TestGoMintedInstrumentationForNode ../../internal/capcore/
+node check-go-instr.mjs go-instr.json --out solved.json
+CAPCORE_GO_INSTR_SOLVED=$PWD/solved.json go test -count=1 -run TestGoRedeemsBrowserSolvedForNode ../../internal/capcore/
+```

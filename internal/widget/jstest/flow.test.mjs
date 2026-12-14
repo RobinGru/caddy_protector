@@ -140,3 +140,36 @@ test("503 on redeem is retried with a fresh challenge", async () => {
   assert.equal((await run(deps, noSleep)).outcome, "success");
   assert.equal(challenges, 2);
 });
+
+test("`after` handlers are prepared at once but solved only after all other groups", async () => {
+  const order = [];
+  let releaseA;
+  const gate = new Promise((r) => { releaseA = r; });
+  const handlers = {
+    a: { name: "a", async prepare() { order.push("prep-a"); return {}; },
+      async solve() { order.push("solve-a-start"); await gate; order.push("solve-a-end"); return { a: 1 }; }, dispose() {} },
+    z: { name: "z", after: true, async prepare() { order.push("prep-z"); return {}; },
+      async solve() { order.push("solve-z"); return { z: 1 }; }, dispose() { order.push("dispose-z"); } },
+  };
+  let redeemed;
+  const deps = {
+    api: { challenge: async () => challenge("z", "a"), redeem: async (t, s) => { redeemed = s; return "/ok"; } },
+    handlers, env: {}, state: "S", ui: makeUI(), texts,
+  };
+  const running = run(deps, noSleep);
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  assert.deepEqual(order, ["prep-z", "prep-a", "solve-a-start"]);
+  releaseA();
+  assert.equal((await running).outcome, "success");
+  assert.deepEqual(order.slice(3), ["solve-a-end", "solve-z", "dispose-z"]);
+  assert.deepEqual(redeemed, [{ z: 1 }, { a: 1 }]);
+});
+
+test("an `after` handler is still solved when it is the only group", async () => {
+  const h = { name: "z", after: true, async prepare() { return {}; }, async solve() { return { z: 1 }; }, dispose() {} };
+  const deps = {
+    api: { challenge: async () => challenge("z"), redeem: async (t, s) => s[0].z === 1 && "/ok" },
+    handlers: { z: h }, env: {}, state: "S", ui: makeUI(), texts,
+  };
+  assert.equal((await run(deps, noSleep)).outcome, "success");
+});

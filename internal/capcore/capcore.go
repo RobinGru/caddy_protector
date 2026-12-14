@@ -4,8 +4,9 @@
 // that capjs-core can validate tokens minted here and vice versa (see
 // tools/capvectors).
 //
-// Out of scope: behavior trace, agent detection, rsw and the legacy
-// sha256-pow formats. Protocols are pluggable (see protocol.go).
+// Behavior analysis and AI-agent detection (evaluate_behavior.go) run with
+// the instrumentation protocol; Web Bot Auth verification, rsw and the legacy
+// sha256-pow formats are out of scope. Protocols are pluggable (see protocol.go).
 package capcore
 
 import (
@@ -66,6 +67,15 @@ type Config struct {
 	// automation (Reason instr_automated_browser). Off, detections only appear
 	// in Result.RiskFlags and Result.BlockedBy. Requires Instrumentation.
 	BlockAutomatedBrowsers bool
+	// Behavior sets the policy of the behavior analysis and agent detection,
+	// which always run with Instrumentation (fixed: requireInteraction off,
+	// threshold 0.75, no strict mode, no verified-agent exemption). Requires
+	// Instrumentation unless zero.
+	Behavior BehaviorPolicy
+	// BehaviorReplay records trace digests to flag replayed traces. Optional:
+	// without it no replay check happens. A full store fails open
+	// (flag bh_replay_unchecked). Use a store separate from the nonce store.
+	BehaviorReplay BehaviorReplayStore
 	// TokenTTL is the validity reported in Result.Expires after a successful
 	// redeem (capjs-core's tokenTtlMs). Default 20m. Addition to the contract.
 	TokenTTL time.Duration
@@ -77,6 +87,9 @@ type Challenge struct {
 	Format     int             `json:"format"`
 	Challenges []ChallengeSpec `json:"challenges"`
 	Expires    int64           `json:"expires"` // Unix milliseconds
+	// Behavior is true when the token carries a behavior policy (upstream
+	// `behavior`), i.e. with Instrumentation.
+	Behavior bool `json:"behavior,omitempty"`
 }
 
 // ChallengeSpec is one sub-challenge.
@@ -130,6 +143,9 @@ type RedeemRequest struct {
 	// State is the opaque caller-defined "state" field, passed through
 	// unchanged ("" when missing or not a string). Redeem ignores it.
 	State string `json:"state"`
+	// Hints are request header values for agent detection, filled by the
+	// caller from the redeem HTTP request (never from the body).
+	Hints Hints `json:"-"`
 }
 
 // ReasonInvalidBody is returned by callers when DecodeRedeemRequest fails.
@@ -187,6 +203,12 @@ type Result struct {
 	// detected but BlockAutomatedBrowsers is off; with Reason
 	// instr_automated_browser they caused the rejection.
 	BlockedBy []string
+	// Behavior is the behavior verdict (set on success, and on the rejections
+	// behavior_agent, behavior_automated, behavior_no_interaction and
+	// behavior_missing). Nil when the token carries no behavior policy.
+	Behavior *Behavior
+	// Agent is the AI-agent summary, nil when no evidence was found.
+	Agent *Agent
 }
 
 // Server mints and redeems challenges. It has no global state; time is passed
@@ -237,6 +259,12 @@ func New(cfg Config, h Hasher, store NonceStore) (*Server, error) {
 	if cfg.BlockAutomatedBrowsers && !cfg.Instrumentation {
 		return nil, errors.New("capcore: BlockAutomatedBrowsers requires Instrumentation")
 	}
+	if cfg.Behavior.BlockAgents < 0 || cfg.Behavior.BlockAgents > 2 {
+		return nil, errors.New("capcore: BlockAgents must be 0, 1 or 2")
+	}
+	if cfg.Behavior != (BehaviorPolicy{}) && !cfg.Instrumentation {
+		return nil, errors.New("capcore: Behavior requires Instrumentation")
+	}
 	if cfg.Rand == nil {
 		cfg.Rand = rand.Reader
 	}
@@ -250,14 +278,15 @@ func New(cfg Config, h Hasher, store NonceStore) (*Server, error) {
 }
 
 // tokenPayload is the JWT payload; field order matches capjs-core's object
-// literal ({f,n,exp,iat,ev,sk}).
+// literal ({f,n,exp,iat,ev,sk,bh}).
 type tokenPayload struct {
-	F   int    `json:"f"`
-	N   string `json:"n"`
-	Exp int64  `json:"exp"`
-	Iat int64  `json:"iat"`
-	EV  string `json:"ev"`
-	SK  string `json:"sk,omitempty"`
+	F   int             `json:"f"`
+	N   string          `json:"n"`
+	Exp int64           `json:"exp"`
+	Iat int64           `json:"iat"`
+	EV  string          `json:"ev"`
+	SK  string          `json:"sk,omitempty"`
+	BH  *behaviorPolicy `json:"bh,omitempty"`
 }
 
 type evPlaintext struct {
@@ -304,10 +333,15 @@ func (s *Server) Challenge(scope string, now time.Time) (Challenge, error) {
 	if err != nil {
 		return Challenge{}, err
 	}
-	payload, err := marshalNoEscape(tokenPayload{F: 2, N: nonce, Exp: exp, Iat: iat, EV: blob, SK: scope})
+	var bh *behaviorPolicy
+	if s.cfg.Instrumentation {
+		bh = newBehaviorPolicy(s.cfg.Behavior)
+	}
+	payload, err := marshalNoEscape(tokenPayload{F: 2, N: nonce, Exp: exp, Iat: iat, EV: blob, SK: scope, BH: bh})
 	if err != nil {
 		return Challenge{}, err
 	}
+	out.Behavior = bh != nil
 	out.Token = jwtSign(payload, s.cfg.Secret)
 	return out, nil
 }
@@ -397,9 +431,16 @@ func (s *Server) Redeem(ctx context.Context, scope string, req RedeemRequest, no
 		return fail(ReasonAlreadyRedeemed)
 	}
 
-	// Protocols verified after the replay nonce was consumed (instrumentation);
-	// a rejection burns the challenge, like upstream.
+	return s.finishRedeem(deferred, payload, req, now)
+}
+
+// finishRedeem verifies the protocols that capjs-core handles after the
+// replay nonce was consumed (instrumentation, then the behavior step); a
+// rejection burns the challenge, like upstream.
+func (s *Server) finishRedeem(deferred []deferredEntry, payload tokenPayload, req RedeemRequest, now time.Time) Result {
 	res := Result{Success: true, Expires: now.Add(s.cfg.TokenTTL)}
+	var trace map[string]any
+	var bound *boundAgent
 	for _, d := range deferred {
 		v := d.p.VerifyAfterConsume(d.expected, d.sol, now)
 		if v.Reason != "" {
@@ -407,6 +448,33 @@ func (s *Server) Redeem(ctx context.Context, scope string, req RedeemRequest, no
 		}
 		res.RiskFlags = append(res.RiskFlags, v.RiskFlags...)
 		res.BlockedBy = v.BlockedBy
+		trace = v.Trace
+		if v.Bound != nil {
+			bound = v.Bound
+		}
+	}
+
+	if payload.BH != nil {
+		out := s.evaluateBehavior(*payload.BH, trace, payload.Exp, req.Hints, bound, now)
+		if out.reason != "" {
+			return Result{Reason: out.reason, Behavior: out.behavior, Agent: out.agent}
+		}
+		res.Behavior, res.Agent = out.behavior, out.agent
+		res.RiskFlags = append(res.RiskFlags, out.flags...)
+		return res
+	}
+	// Token without behavior policy: agent evidence of the bound codes and
+	// the request headers only.
+	var evidence []agentEvidence
+	if bound != nil {
+		evidence = agentFromCodes(bound.All)
+	}
+	evidence = append(evidence, agentFromHeaders(req.Hints)...)
+	if len(evidence) > 0 {
+		res.Agent = summarizeAgent(evidence)
+		if res.Agent.Detected {
+			res.RiskFlags = append(res.RiskFlags, "agent:"+res.Agent.Name)
+		}
 	}
 	return res
 }

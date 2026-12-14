@@ -184,6 +184,9 @@ func (bb *CaddyProtector) Validate() error {
 	if bb.BypassAPIKey != "" && (len(bb.BypassAPIKey) < 32 || strings.TrimSpace(bb.BypassAPIKey) != bb.BypassAPIKey) {
 		return fmt.Errorf("bypass_api_key muss mindestens 32 Byte lang sein und darf keine führenden oder abschließenden Leerzeichen enthalten")
 	}
+	if _, err := parseBlockAgents(bb.BlockAgents); err != nil {
+		return err
+	}
 	if err := validateEndpointPrefix(bb.EndpointPrefix); err != nil {
 		return err
 	}
@@ -241,4 +244,18 @@ func validateEndpointPrefix(prefix string) error {
 		return errors.New(msg)
 	}
 	return nil
+}
+
+// parseBlockAgents maps block_agents to the capcore level (none 0, identified
+// 1, all 2); empty selects the default "identified".
+func parseBlockAgents(v string) (int, error) {
+	switch v {
+	case "", "identified":
+		return 1, nil
+	case "none":
+		return 0, nil
+	case "all":
+		return 2, nil
+	}
+	return 0, fmt.Errorf("ungültiger block_agents-Wert %q: erlaubt sind none, identified und all", v)
 }

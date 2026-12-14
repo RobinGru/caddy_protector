@@ -156,6 +156,8 @@ function startSession(blob, doc, win) {
 
 export const instrumentation = {
   name: "instrumentation",
+  // Solved only after all other protocols: finalize ends the behavior trace.
+  after: true,
 
   // env: {document?, window?} (defaults to the globals; injectable for tests)
   async prepare(challenges, env = {}) {

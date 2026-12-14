@@ -43,19 +43,20 @@ module.syncBuiltinESMExports();
 const { generateInstrumentation } = await import(pathToFileURL(coreDir + "instrumentation.js").href);
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const FULL_TEXT = new Set(["2:true"]);
+const FULL_TEXT = new Set(["2:true:false", "3:false:true", "4:true:true"]);
 const cases = [];
 for (const seed of SEEDS) {
+  for (const behavior of [false, true])
   for (const block of [false, true]) {
     state = BigInt(seed);
     draws = 0;
-    const r = await generateInstrumentation({ obfuscationLevel: 2, blockAutomatedBrowsers: block, behavior: false, ttlMs: 600000 });
+    const r = await generateInstrumentation({ obfuscationLevel: 2, blockAutomatedBrowsers: block, behavior, ttlMs: 600000 });
     const script = inflateRawSync(Buffer.from(r.instrumentation, "base64")).toString("utf8");
     const c = {
-      seed, block, draws, id: r.id, iat: r.iat, expires: r.expires, vars: r.vars, binding: r.binding,
+      seed, block, behavior, draws, id: r.id, iat: r.iat, expires: r.expires, vars: r.vars, binding: r.binding,
       scriptLength: script.length, scriptSha256: crypto.createHash("sha256").update(script, "utf8").digest("hex"),
     };
-    if (FULL_TEXT.has(`${seed}:${block}`)) c.script = script;
+    if (FULL_TEXT.has(`${seed}:${block}:${behavior}`)) c.script = script;
     cases.push(c);
   }
 }

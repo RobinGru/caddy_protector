@@ -284,11 +284,17 @@ type instrGenerated struct {
 	HS    []int64 // binding.hs
 	J     []int64 // binding.j
 	Block bool
+	// Behavior is cfg.bh: the collector gathers the behavior trace and the
+	// script runs in observe mode.
+	Behavior bool
 	// Script is the full client script (SIGNALS prelude included); Blob is
 	// base64(deflate-raw(Script)) as sent in the challenge payload.
 	Script string
 	Blob   string
 }
+
+// jsNull is the JavaScript expression of the absent ia/bh data.
+const jsNull = "null"
 
 func quoteJS(s string) string {
 	var sb strings.Builder
@@ -320,8 +326,9 @@ func hashAll(seed int64, markers []string) string {
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 // generateInstr mirrors generateInstrumentation({obfuscationLevel: 2,
-// blockAutomatedBrowsers: block}) with nowMs as Date.now().
-func generateInstr(rnd instrRand, nowMs int64, block bool) (instrGenerated, error) {
+// blockAutomatedBrowsers: block, behavior: behavior}) with nowMs as
+// Date.now().
+func generateInstr(rnd instrRand, nowMs int64, block, behavior bool) (instrGenerated, error) {
 	b := &instrBuilder{rnd: rnd}
 	id := hex32(rnd.Bytes(32))
 	vars := make([]string, 4)
@@ -351,7 +358,7 @@ func generateInstr(rnd instrRand, nowMs int64, block bool) (instrGenerated, erro
 	fold := []int64{first, (first + b.fastRnd(1, 3)) % 4}
 	sg := b.rVar(12)
 
-	script := b.buildClientScript(id, vars, initVals, clientEqs, block, seedKeys, salts, fold, sg)
+	script := b.buildClientScript(id, vars, initVals, clientEqs, block, behavior, seedKeys, salts, fold, sg)
 	if b.err != nil {
 		return instrGenerated{}, b.err
 	}
@@ -367,7 +374,7 @@ func generateInstr(rnd instrRand, nowMs int64, block bool) (instrGenerated, erro
 	}
 	return instrGenerated{
 		ID: id, Iat: nowMs, Vars: vars, PV: vals, SL: salts, HS: []int64{int64(seeds[0]), int64(seeds[1])}, J: fold,
-		Block: block, Script: full, Blob: blob,
+		Block: block, Behavior: behavior, Script: full, Blob: blob,
 	}, nil
 }
 
@@ -464,9 +471,10 @@ func deflateBase64(s string) (string, error) {
 	return base64.StdEncoding.EncodeToString(buf.Bytes()), nil
 }
 
-// buildClientScript is upstream's buildClientScript (observe/behavior off).
+// buildClientScript is upstream's buildClientScript (ia off; behavior sets
+// cfg.bh, the trace collector and the observe handshake).
 func (b *instrBuilder) buildClientScript(id string, vars []string, initVals []int64, clientEqs string,
-	block bool, seedKeys [][2]int64, salts, fold []int64, sg string) string {
+	block, behavior bool, seedKeys [][2]int64, salts, fold []int64, sg string) string {
 	t := instrTplBuildClientScript
 	pn := map[string]string{}
 	prelude := b.randomizeNames(instrNativePrelude, pn)
@@ -525,6 +533,12 @@ func (b *instrBuilder) buildClientScript(id string, vars []string, initVals []in
 		folds.WriteString(b.fill(t[15], "st", st, "k", k, "dvKey", dvKey, "salts[i]", itoa(salts[i]), "extra", extra))
 	}
 
+	bhExpr, collectorTrace, observe, observeEarly, bhCfg := jsNull, "", "false", "", "0"
+	if behavior {
+		bhExpr = b.fill(t[26], "col", col)
+		collectorTrace = instrCollectorTrace
+		observe, bhCfg = "true", "1"
+	}
 	collected := b.shuffle([]string{
 		b.fill(t[16]),
 		b.fill(t[17], "t0", t0),
@@ -533,21 +547,24 @@ func (b *instrBuilder) buildClientScript(id string, vars []string, initVals []in
 		b.fill(t[20], "col", col),
 		b.fill(t[21], "agAll", agAll, "MAX_BOUND_CODES", itoa(instrMaxBoundCodes)),
 		b.fill(t[22]),
-		b.fill(t[23], "iaExpr", "null"),
-		b.fill(t[25], "bhExpr", "null"),
+		b.fill(t[23], "iaExpr", jsNull),
+		b.fill(t[25], "bhExpr", bhExpr),
 	})
 	post := func(m string) string { return b.fill(t[28], "m", m) }
+	if behavior {
+		observeEarly = b.fill(t[32], "postEarly", post(b.fill(t[33], "nonce", nonce, "emit", emit)), "finP", finP)
+	}
 
 	// Left-to-right evaluation order of the big template literal.
-	collector := b.randomizeNames(instrCollectorHead+instrCollectorTail, nil)
+	collector := b.randomizeNames(instrCollectorHead+collectorTrace+instrCollectorTail, nil)
 	envJoined := strings.Join(b.shuffle(envChecks), "")
 	probe := b.buildProbe(pKey, sg)
 
-	cfgJSON := `{"bh":0,"ia":0,"sens":` + instrCfgSensJSON + `,"marks":` + instrCfgMarksJSON + `,"attrs":` + instrCfgAttrsJSON + `}`
+	cfgJSON := `{"bh":` + bhCfg + `,"ia":0,"sens":` + instrCfgSensJSON + `,"marks":` + instrCfgMarksJSON + `,"attrs":` + instrCfgAttrsJSON + `}`
 	return b.fill(t[29],
 		"prelude", prelude, "nonce", nonce, "helpers", helpers, "iso", iso, "t0", t0, "fin", fin, "finP", finP,
 		"col", col, "collector", collector, "cfgJSONJSON", quoteJS(cfgJSON), "CDP_PROBE", instrCdpProbe,
-		"postReady", post(b.fill(t[31], "nonce", nonce, "observe", "false")),
+		"postReady", post(b.fill(t[31], "nonce", nonce, "observe", observe)),
 		"dvKey", dvKey, "agAll", agAll, "envChecks", envJoined, "blockChecks", blockChecks, "agentScan", agentScan,
 		"vars[0]", vars[0], "initVals[0]", itoa(initVals[0]),
 		"vars[1]", vars[1], "initVals[1]", itoa(initVals[1]),
@@ -557,7 +574,7 @@ func (b *instrBuilder) buildClientScript(id string, vars []string, initVals []in
 		"emit", emit, "lw", lw, "mk", mk, "data", data, "collected", strings.Join(collected, ","),
 		"ser", ser, "seedKeys[0][1]", itoa(seedKeys[0][1]), "mix", mix, "seedKeys[0][0]", itoa(seedKeys[0][0]),
 		"g1", g1, "g2", g2, "seedKeys[1][1]", itoa(seedKeys[1][1]), "seedKeys[1][0]", itoa(seedKeys[1][0]),
-		"folds", folds.String(), "observeEarly", "", "res", res, "st", st,
+		"folds", folds.String(), "observeEarly", observeEarly, "res", res, "st", st,
 		"postResult", post(b.fill(t[34], "nonce", nonce, "res", res)),
 		"postError", post(b.fill(t[35], "nonce", nonce, "dvKey", dvKey)),
 	)

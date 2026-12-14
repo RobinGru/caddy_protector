@@ -41,7 +41,8 @@ var instrErrorReasons = map[string]string{
 
 // instrumentationProtocol implements protocol and postConsumeVerifier.
 type instrumentationProtocol struct {
-	block bool // meta.blockAutomatedBrowsers of every minted challenge
+	block  bool           // meta.blockAutomatedBrowsers of every minted challenge
+	policy behaviorPolicy // sets meta.behaviorEnforced of every minted challenge
 }
 
 func (instrumentationProtocol) Name() string { return protocolInstrumentation }
@@ -60,19 +61,19 @@ type instrExpected struct {
 // Mint mirrors the instrumentation branch of generateChallenge: one entry
 // whose sealed meta expires with the token.
 func (p instrumentationProtocol) Mint(env mintEnv) ([]mintedEntry, error) {
-	g, err := generateInstr(newReaderRand(env.random), env.now.UnixMilli(), p.block)
+	g, err := generateInstr(newReaderRand(env.random), env.now.UnixMilli(), p.block, true)
 	if err != nil {
 		return nil, err
 	}
-	iat, expires, notBehavior := float64(g.Iat), float64(env.exp), false
+	iat, expires, enforced := float64(g.Iat), float64(env.exp), p.policy.enforced()
 	return []mintedEntry{{
 		Payload: instrSpec{Blob: g.Blob},
 		Expected: instrExpected{Protocol: protocolInstrumentation, InstrMeta: instrMeta{
 			ID: g.ID, IAT: &iat, Vars: g.Vars,
-			Binding:          &instrBinding{PV: g.PV, SL: g.SL, HS: g.HS, J: g.J},
-			BehaviorEnforced: &notBehavior,
-			// BlockAutomatedInteractions, DetectAutomatedInteractions and
-			// Behavior stay false (stage 3).
+			Binding:  &instrBinding{PV: g.PV, SL: g.SL, HS: g.HS, J: g.J},
+			Behavior: g.Behavior, BehaviorEnforced: &enforced,
+			// BlockAutomatedInteractions and DetectAutomatedInteractions
+			// stay false.
 			BlockAutomatedBrowsers: g.Block,
 			Expires:                &expires,
 		}},
@@ -123,7 +124,7 @@ func (instrumentationProtocol) VerifyAfterConsume(expected json.RawMessage, sol 
 		}
 		return verdict{Reason: reason, BlockedBy: v.BlockedBy}
 	}
-	return verdict{RiskFlags: v.RiskFlags, BlockedBy: v.BlockedBy}
+	return verdict{RiskFlags: v.RiskFlags, BlockedBy: v.BlockedBy, Trace: v.Trace, Bound: v.Bound}
 }
 
 // jsonString decodes raw if it is a JSON string (typeof === "string").
