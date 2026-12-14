@@ -55,7 +55,7 @@ function start() {
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const result = await run(deps, sleep, (err) => console.warn("challenge attempt failed:", err));
     if (result.outcome === "success") {
-      guard.recordSuccess(result.returnTo);
+      guard.recordSuccess(result.returnTo, here);
       location.replace(result.returnTo);
     }
     else if (result.outcome === "reload") location.reload();

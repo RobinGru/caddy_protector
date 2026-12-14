@@ -31,14 +31,17 @@ const (
 var ErrClosed = errors.New(errPrefix + closedErrMsg)
 
 // License returns the text served next to the WASM module to satisfy the
-// LGPL-3.0: a provenance header followed by the license text.
+// LGPL-3.0: a provenance header followed by the LGPL-3.0 and the GPL-3.0 it
+// refers to.
 func License() []byte {
 	header := "hashwx.wasm is an unmodified build of tevador/hashwx (LGPL-3.0).\n" +
 		"Upstream: https://github.com/tevador/hashwx\n" +
 		"Commit:   " + upstreamCommit + "\n" +
 		"Source and rebuild instructions: https://github.com/tevador/hashwx/tree/" + upstreamCommit + "\n" +
 		"\n----------------------------------------------------------------------\n\n"
-	return append([]byte(header), embedded.LICENSE...)
+	out := append([]byte(header), embedded.LICENSE...)
+	out = append(out, "\n----------------------------------------------------------------------\n\n"...)
+	return append(out, embedded.GPL...)
 }
 
 // WASM returns the embedded original hashwx.wasm bytes (served to browsers too).

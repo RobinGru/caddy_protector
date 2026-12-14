@@ -170,7 +170,7 @@ jobs:
 
       - name: Run govulncheck
         env:
-          GOVULNCHECK_REQUIRED: ${{ github.event_name == 'pull_request' }}
+          GOVULNCHECK_REQUIRED: 'true'
         run: scripts/run-govulncheck.sh
 
   widget-unit:

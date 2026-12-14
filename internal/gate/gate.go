@@ -47,6 +47,11 @@ type Config struct {
 	AllowFor time.Duration
 	Cookie   CookieConfig
 
+	// Policy fingerprints the security-relevant configuration of the handler.
+	// Challenges and allow cookies are bound to it, so a handler with another
+	// policy (but the same secret and host) does not accept them.
+	Policy string
+
 	// ReturnStateKey and CookieKey are 32-byte derived keys.
 	ReturnStateKey []byte
 	CookieKey      []byte
@@ -76,6 +81,7 @@ type Gate struct {
 	prefix         string
 	allowFor       time.Duration
 	cookie         CookieConfig
+	policy         string
 	returnStateKey []byte
 	cookieKey      []byte
 	redeemTimeout  time.Duration
@@ -123,6 +129,7 @@ func New(cfg Config) (*Gate, error) {
 		prefix:         cfg.Prefix,
 		allowFor:       cfg.AllowFor,
 		cookie:         cfg.Cookie,
+		policy:         cfg.Policy,
 		returnStateKey: cfg.ReturnStateKey,
 		cookieKey:      cfg.CookieKey,
 		redeemTimeout:  cfg.RedeemTimeout,
@@ -162,7 +169,7 @@ func (g *Gate) warnOverflow(now time.Time) {
 		return
 	}
 	if g.lastOverflow.CompareAndSwap(last, now.UnixNano()) {
-		g.logger.Warn("Rate-Limit-Tabelle voll: neue Clients teilen sich einen Überlauf-Bucket")
+		g.logger.Warn("Rate-Limit-Tabelle voll: älteste Einträge werden verdrängt")
 	}
 }
 
@@ -174,7 +181,14 @@ func (g *Gate) Handles(urlPath string) bool { return strings.HasPrefix(urlPath, 
 // ServeEndpoint answers a request below the prefix: POST challenge, POST
 // redeem, GET/HEAD assets. clientIP is the Caddy-resolved client address.
 func (g *Gate) ServeEndpoint(w http.ResponseWriter, r *http.Request, clientIP string) {
-	name := strings.TrimPrefix(r.URL.Path, g.prefix)
+	g.ServeEndpointAt(w, r, clientIP, r.URL.Path)
+}
+
+// ServeEndpointAt is ServeEndpoint for a request whose endpoint path differs
+// from r.URL.Path, e.g. because handle_path stripped a prefix: urlPath is the
+// original path (it must satisfy Handles).
+func (g *Gate) ServeEndpointAt(w http.ResponseWriter, r *http.Request, clientIP, urlPath string) {
+	name := strings.TrimPrefix(urlPath, g.prefix)
 	switch name {
 	case "challenge":
 		g.serveAPI(w, r, clientIP, g.handleChallenge)
@@ -203,8 +217,8 @@ func (g *Gate) serveAPI(w http.ResponseWriter, r *http.Request, clientIP string,
 		return
 	}
 	now := g.now()
-	allowed, retryAfter, overflowed := g.limiter.allow(addr, now)
-	if overflowed {
+	allowed, retryAfter, evicted := g.limiter.allow(addr, now)
+	if evicted {
 		g.warnOverflow(now)
 	}
 	if !allowed {
@@ -217,13 +231,18 @@ func (g *Gate) serveAPI(w http.ResponseWriter, r *http.Request, clientIP string,
 	handle(w, r, addr)
 }
 
-// Scope is the capcore scope of a request: lower-cased host without port.
-func Scope(r *http.Request) string {
+// requestHost is the lower-cased request host without port.
+func requestHost(r *http.Request) string {
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
 	return strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"))
+}
+
+// challengeScope is the capcore scope of a request: host and policy.
+func (g *Gate) challengeScope(r *http.Request) string {
+	return requestHost(r) + "|" + g.policy
 }
 
 // truncateIP shortens an address for logs: IPv4 to /24, IPv6 to /48.

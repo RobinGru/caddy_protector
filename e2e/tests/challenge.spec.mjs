@@ -183,3 +183,18 @@ test("block_agents none: agent User-Agent passes", async ({ browser }) => {
   expect((await context.cookies()).map((c) => c.name)).toContain("caddy_protector");
   await context.close();
 });
+
+test("cookie of one policy is not valid on a site with a different policy", async ({ page, context, browser }) => {
+  await page.goto(PROTECTED);
+  await expect(page.locator("body")).toHaveText("protected ok");
+  const cookies = await context.cookies();
+  expect(cookies.map((c) => c.name)).toContain("caddy_protector");
+
+  // Same host, same secret, different policy (other port): the cookie must not be accepted.
+  // Same User-Agent, so only the policy can make the difference.
+  const other = await browser.newContext({ userAgent: await page.evaluate(() => navigator.userAgent) });
+  await other.addCookies(cookies.map(({ name, value, domain, path }) => ({ name, value, domain, path })));
+  const first = await other.request.get(`${AGENTS_NONE_URL}${PROTECTED}`);
+  expect(await first.text()).toContain("caddy-protector-config");
+  await other.close();
+});

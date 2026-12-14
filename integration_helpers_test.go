@@ -273,12 +273,15 @@ func mintIntegrationCookie(t *testing.T, client *http.Client, baseURL string) {
 		CookieMaxRequestsPerMinute: defaultCookieMaxRequestsPerMinute, CookieMaxIPs: defaultCookieMaxIPs,
 		CookieName: defaultCookieName, CookiePath: "/", CookieSecure: boolPtr(false),
 		CookieHTTPOnly: boolPtr(true), CookieSameSite: "Lax",
-		testNoInstrumentation: true, logger: zaptest.NewLogger(t),
+		logger: zaptest.NewLogger(t),
 	}
 	if err := bb.Validate(); err != nil {
 		t.Fatalf("Validate: %v", err)
 	}
-	if err := bb.buildGate(zeroHasher{}); err != nil {
+	if err := bb.derive(); err != nil {
+		t.Fatalf("derive: %v", err)
+	}
+	if err := bb.buildGate(zeroHasher{}, gateOptions{noInstrumentation: true}); err != nil {
 		t.Fatalf("buildGate: %v", err)
 	}
 	t.Cleanup(func() { _ = bb.Cleanup() })

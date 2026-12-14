@@ -7,102 +7,128 @@ import (
 )
 
 const (
-	// maxRateLimitEntries bounds the per-client state. Clients that find the
-	// table full are served from one shared overflow bucket instead of being
-	// rejected, so a flood of fresh addresses cannot lock out new clients.
+	// maxRateLimitEntries bounds each per-client table. When a table is full,
+	// the least recently used entry is evicted for the new client, so a flood
+	// of fresh addresses never locks out a client: at worst it resets the
+	// evicted clients' buckets to full, which never rejects anybody.
 	maxRateLimitEntries = 10000
-	// overflowFactor scales the overflow bucket: burst and refill rate are
-	// overflowFactor times those of a single client.
-	overflowFactor      = 10
+	// prefixFactor scales the IPv6 /48 aggregate bucket: burst and refill rate
+	// are prefixFactor times those of one client. It keeps one prefix (whose
+	// owner can use 65536 /64s) from multiplying the per-client limit, without
+	// touching other prefixes. IPv4 has no aggregate: addresses are scarce and
+	// a shared NAT or CGNAT address would punish unrelated users.
+	prefixFactor        = 16
+	prefixBits          = 48
 	rateLimitSweepEvery = time.Second
 )
 
-type rateLimitEntry struct {
+type bucket struct {
 	tokens     int
 	lastRefill time.Time
+	lastSeen   time.Time
 }
 
-// rateLimiter is a token bucket per client (IPv4 address or IPv6 /64): burst
-// tokens, one refilled every refill interval.
-type rateLimiter struct {
-	burst  int
-	refill time.Duration
+// bucketTable is a bounded LRU table of token buckets (burst tokens, one
+// refilled every refill interval) per key.
+type bucketTable[K comparable] struct {
+	burst   int
+	refill  time.Duration
+	entries *lru[K, *bucket]
+}
 
+func newBucketTable[K comparable](burst int, refill time.Duration) *bucketTable[K] {
+	if refill <= 0 {
+		refill = time.Nanosecond
+	}
+	return &bucketTable[K]{burst: burst, refill: refill, entries: newLRU[K, *bucket]()}
+}
+
+// take consumes one token for key, evicting the least recently used entry when
+// the table is full and key is new. evicted reports that eviction happened.
+func (t *bucketTable[K]) take(key K, now time.Time) (allowed bool, retryAfter time.Duration, evicted bool) {
+	b, ok := t.entries.get(key)
+	if !ok {
+		if t.entries.len() >= maxRateLimitEntries {
+			if k, _, found := t.entries.oldest(); found {
+				t.entries.remove(k)
+				evicted = true
+			}
+		}
+		b = &bucket{tokens: t.burst, lastRefill: now}
+		t.entries.add(key, b)
+	}
+	b.lastSeen = now
+	allowed, retryAfter = take(b, t.burst, t.refill, now)
+	return allowed, retryAfter, evicted
+}
+
+// sweep drops entries idle long enough to be full again; the table is ordered
+// by recency, so it stops at the first active one.
+func (t *bucketTable[K]) sweep(now time.Time) {
+	lifetime := time.Duration(t.burst) * t.refill
+	for {
+		k, b, ok := t.entries.oldest()
+		if !ok || now.Sub(b.lastSeen) < lifetime {
+			return
+		}
+		t.entries.remove(k)
+	}
+}
+
+// rateLimiter limits attempts per client (IPv4 address or IPv6 /64) and,
+// for IPv6, additionally per /48 prefix. Memory is bounded by
+// 2*maxRateLimitEntries buckets.
+type rateLimiter struct {
 	mu        sync.Mutex
-	entries   map[netip.Addr]rateLimitEntry
-	overflow  rateLimitEntry
+	clients   *bucketTable[netip.Addr]
+	prefixes  *bucketTable[netip.Addr]
 	nextSweep time.Time
 }
 
 // newRateLimiter allows perMinute attempts per client per minute (also the burst).
 func newRateLimiter(perMinute int) *rateLimiter {
+	refill := time.Minute / time.Duration(perMinute)
 	return &rateLimiter{
-		burst:   perMinute,
-		refill:  time.Minute / time.Duration(perMinute),
-		entries: make(map[netip.Addr]rateLimitEntry),
+		clients:  newBucketTable[netip.Addr](perMinute, refill),
+		prefixes: newBucketTable[netip.Addr](perMinute*prefixFactor, refill/prefixFactor),
 	}
 }
 
-// allow consumes one token for addr. When it returns false, retryAfter is the
-// time until a token is available. overflowed reports that the client was
-// untracked because the table is full and used the shared overflow bucket.
-func (l *rateLimiter) allow(addr netip.Addr, now time.Time) (allowed bool, retryAfter time.Duration, overflowed bool) {
+// allow consumes one token for addr (and its /48 aggregate for IPv6). When it
+// returns false, retryAfter is the time until a token is available. evicted
+// reports that a table was full and dropped its least recently used entry.
+func (l *rateLimiter) allow(addr netip.Addr, now time.Time) (allowed bool, retryAfter time.Duration, evicted bool) {
+	addr = addr.Unmap()
 	key := budgetAddr(addr)
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
 	if !now.Before(l.nextSweep) {
-		l.sweep(now)
+		l.clients.sweep(now)
+		l.prefixes.sweep(now)
 		l.nextSweep = now.Add(rateLimitSweepEvery)
 	}
 
-	entry, exists := l.entries[key]
-	if !exists && len(l.entries) >= maxRateLimitEntries {
-		allowed, retryAfter = l.takeOverflow(now)
-		return allowed, retryAfter, true
+	allowed, retryAfter, evicted = l.clients.take(key, now)
+	if !allowed || !addr.Is6() {
+		return allowed, retryAfter, evicted
 	}
-	if !exists {
-		entry = rateLimitEntry{tokens: l.burst, lastRefill: now}
-	}
-	allowed, retryAfter = take(&entry, l.burst, l.refill, now)
-	l.entries[key] = entry
-	return allowed, retryAfter, false
+	pAllowed, pRetry, pEvicted := l.prefixes.take(netip.PrefixFrom(addr, prefixBits).Masked().Addr(), now)
+	return pAllowed, pRetry, evicted || pEvicted
 }
 
-func (l *rateLimiter) takeOverflow(now time.Time) (bool, time.Duration) {
-	burst := l.burst * overflowFactor
-	refill := l.refill / overflowFactor
-	if refill <= 0 {
-		refill = time.Nanosecond
-	}
-	if l.overflow.lastRefill.IsZero() {
-		l.overflow = rateLimitEntry{tokens: burst, lastRefill: now}
-	}
-	return take(&l.overflow, burst, refill, now)
-}
-
-// sweep evicts entries that have been idle long enough to be full again.
-func (l *rateLimiter) sweep(now time.Time) {
-	lifetime := time.Duration(l.burst) * l.refill
-	for a, e := range l.entries {
-		if now.Sub(e.lastRefill) >= lifetime {
-			delete(l.entries, a)
-		}
-	}
-}
-
-// take refills e and consumes one token.
-func take(e *rateLimitEntry, burst int, refill time.Duration, now time.Time) (bool, time.Duration) {
-	if elapsed := now.Sub(e.lastRefill); elapsed >= refill {
+// take refills b and consumes one token.
+func take(b *bucket, burst int, refill time.Duration, now time.Time) (bool, time.Duration) {
+	if elapsed := now.Sub(b.lastRefill); elapsed >= refill {
 		refills := int(elapsed / refill)
-		e.tokens = min(burst, e.tokens+refills)
-		e.lastRefill = e.lastRefill.Add(time.Duration(refills) * refill)
+		b.tokens = min(burst, b.tokens+refills)
+		b.lastRefill = b.lastRefill.Add(time.Duration(refills) * refill)
 	}
-	if e.tokens == 0 {
-		return false, e.lastRefill.Add(refill).Sub(now)
+	if b.tokens == 0 {
+		return false, b.lastRefill.Add(refill).Sub(now)
 	}
-	e.tokens--
+	b.tokens--
 	return true, 0
 }
 

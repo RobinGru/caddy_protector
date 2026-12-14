@@ -341,39 +341,66 @@ func TestRateLimitAnswers429WithRetryAfter(t *testing.T) {
 	}
 }
 
-func TestRateLimiterOverflowBucketServesNewClientsWhenFull(t *testing.T) {
+func TestRateLimiterEvictsLeastRecentlyUsedWhenFull(t *testing.T) {
 	l := newRateLimiter(30)
 	now := time.Unix(1_800_000_000, 0)
+	addrN := func(i int) netip.Addr { return netip.AddrFrom4([4]byte{10, byte(i >> 16), byte(i >> 8), byte(i)}) }
 	for i := 0; i < maxRateLimitEntries; i++ {
-		addr := netip.AddrFrom4([4]byte{10, byte(i >> 8), byte(i), 1})
-		if allowed, _, overflowed := l.allow(addr, now); !allowed || overflowed {
-			t.Fatalf("entry %d allowed=%v overflowed=%v", i, allowed, overflowed)
+		if allowed, _, evicted := l.allow(addrN(i), now); !allowed || evicted {
+			t.Fatalf("entry %d allowed=%v evicted=%v", i, allowed, evicted)
 		}
 	}
-	// New clients are served from the shared overflow bucket (burst 10x).
-	served := 0
-	for i := 0; i < 400; i++ {
-		addr := netip.AddrFrom4([4]byte{192, 0, 2, byte(i)})
-		allowed, _, overflowed := l.allow(addr, now)
-		if !overflowed {
-			t.Fatalf("client %d was tracked despite full table", i)
+	// Client 0 exhausts its bucket and stays recently used.
+	for i := 1; i < 30; i++ {
+		l.allow(addrN(0), now)
+	}
+	if allowed, _, _ := l.allow(addrN(0), now); allowed {
+		t.Fatal("client 0 not limited")
+	}
+	// A flood of fresh clients is always served from its own fresh bucket and
+	// evicts the least recently used entries, never the active client 0.
+	for i := maxRateLimitEntries; i < maxRateLimitEntries+400; i++ {
+		allowed, _, evicted := l.allow(addrN(i), now)
+		if !allowed || !evicted {
+			t.Fatalf("new client %d: allowed=%v evicted=%v", i, allowed, evicted)
 		}
-		if allowed {
-			served++
+		if i%100 == 0 {
+			l.allow(addrN(0), now) // keep client 0 recent
 		}
 	}
-	if served != 30*overflowFactor {
-		t.Fatalf("overflow bucket served %d, want %d", served, 30*overflowFactor)
+	if l.clients.entries.len() != maxRateLimitEntries {
+		t.Fatalf("entries = %d", l.clients.entries.len())
 	}
-	if len(l.entries) != maxRateLimitEntries {
-		t.Fatalf("entries = %d", len(l.entries))
+	if allowed, _, _ := l.allow(addrN(0), now); allowed {
+		t.Fatal("recently used client 0 was evicted (bucket reset)")
 	}
-	// Idle entries are swept and new clients are tracked again.
-	if allowed, _, overflowed := l.allow(netip.MustParseAddr("192.0.2.1"), now.Add(time.Minute)); !allowed || overflowed {
-		t.Fatalf("expired entries were not reclaimed: allowed=%v overflowed=%v", allowed, overflowed)
+	// Idle entries are swept.
+	l.allow(netip.MustParseAddr("192.0.2.1"), now.Add(time.Minute))
+	if l.clients.entries.len() != 1 {
+		t.Fatalf("entries = %d, want 1", l.clients.entries.len())
 	}
-	if len(l.entries) != 1 {
-		t.Fatalf("entries = %d, want 1", len(l.entries))
+}
+
+func TestRateLimiterIPv6PrefixAggregate(t *testing.T) {
+	l := newRateLimiter(2)
+	now := time.Unix(1_800_000_000, 0)
+	// Distinct /64s of one /48 are limited together after 2*prefixFactor attempts.
+	allowedCount := 0
+	for i := 0; i < 200; i++ {
+		addr := netip.AddrFrom16([16]byte{0x20, 0x01, 0x0d, 0xb8, 0, 1, byte(i >> 8), byte(i)})
+		if ok, _, _ := l.allow(addr, now); ok {
+			allowedCount++
+		}
+	}
+	if allowedCount != 2*prefixFactor {
+		t.Fatalf("one /48 got %d attempts, want %d", allowedCount, 2*prefixFactor)
+	}
+	// Another /48 and IPv4 clients are unaffected.
+	if ok, _, _ := l.allow(netip.MustParseAddr("2001:db8:2::1"), now); !ok {
+		t.Fatal("other /48 locked out")
+	}
+	if ok, _, _ := l.allow(netip.MustParseAddr("192.0.2.1"), now); !ok {
+		t.Fatal("IPv4 client locked out")
 	}
 }
 
@@ -517,24 +544,35 @@ func TestCookieIPBudget(t *testing.T) {
 	}
 }
 
-func TestCookieBudgetFailsClosedWhenFull(t *testing.T) {
+func TestCookieBudgetFullDropsInactiveThenEvictsOldest(t *testing.T) {
 	b := newCookieBudget(10, 10)
 	now := time.Unix(1_800_000_000, 0)
 	addr := netip.MustParseAddr("192.0.2.1")
 	for i := 0; i < maxBudgetEntries; i++ {
-		if r := b.allow("id"+strconv.Itoa(i), addr, now.Add(time.Hour), now); r != "" && r != "full" {
+		if r := b.allow("id"+strconv.Itoa(i), addr, now.Add(24*time.Hour), now); r != "" {
 			t.Fatalf("entry %d: %s", i, r)
 		}
 	}
-	if len(b.entries) != maxBudgetEntries {
-		t.Fatalf("entries = %d", len(b.entries))
+	if b.entries.len() != maxBudgetEntries {
+		t.Fatalf("entries = %d", b.entries.len())
 	}
-	if r := b.allow("new-id", addr, now.Add(time.Hour), now); r != "full" {
+	// Everything is recent: the least recently active entry makes room.
+	if r := b.allow("new-id", addr, now.Add(time.Hour), now); r != "" {
 		t.Fatalf("new id when full = %q", r)
 	}
-	later := now.Add(2 * time.Hour)
-	if r := b.allow("new-id", addr, later.Add(time.Hour), later); r != "" {
-		t.Fatalf("after expiry sweep = %q", r)
+	if b.entries.len() != maxBudgetEntries {
+		t.Fatalf("entries after eviction = %d", b.entries.len())
+	}
+	if _, ok := b.entries.get("id0"); ok {
+		t.Fatal("least recently active entry id0 was kept")
+	}
+	// After the idle time all old entries are swept.
+	later := now.Add(budgetIdle + time.Minute)
+	if r := b.allow("later-id", addr, later.Add(time.Hour), later); r != "" {
+		t.Fatalf("after idle sweep = %q", r)
+	}
+	if b.entries.len() != 1 {
+		t.Fatalf("entries after idle sweep = %d, want 1", b.entries.len())
 	}
 }
 
@@ -579,7 +617,7 @@ func TestLicenseNoticeIsServed(t *testing.T) {
 		t.Fatalf("status = %d, Content-Type = %q", rr.Code, rr.Header().Get("Content-Type"))
 	}
 	body := rr.Body.String()
-	for _, want := range []string{"tevador/hashwx", "74b567a31276a4c5d7cb232a5b7639467f49f961", "GNU LESSER GENERAL PUBLIC LICENSE"} {
+	for _, want := range []string{"tevador/hashwx", "74b567a31276a4c5d7cb232a5b7639467f49f961", "GNU LESSER GENERAL PUBLIC LICENSE", "GNU GENERAL PUBLIC LICENSE"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("license asset lacks %q", want)
 		}
@@ -669,8 +707,8 @@ func TestSafeReturnPath(t *testing.T) {
 
 func TestScopeAndTruncateIP(t *testing.T) {
 	for host, want := range map[string]string{"Example.COM:8443": "example.com", "example.com": "example.com", "[::1]:443": "::1"} {
-		if got := Scope(&http.Request{Host: host}); got != want {
-			t.Errorf("Scope(%q) = %q, want %q", host, got, want)
+		if got := requestHost(&http.Request{Host: host}); got != want {
+			t.Errorf("requestHost(%q) = %q, want %q", host, got, want)
 		}
 	}
 	for in, want := range map[string]string{"192.0.2.77": "192.0.2.0/24", "2001:db8:1:2::9": "2001:db8:1::/48", "x": "unbekannt"} {

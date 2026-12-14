@@ -173,3 +173,70 @@ test("an `after` handler is still solved when it is the only group", async () =>
   };
   assert.equal((await run(deps, noSleep)).outcome, "success");
 });
+
+// Fake clock: timers fire when advance() passes their time.
+const fakeClock = () => {
+  let t = 0;
+  let timers = [];
+  return {
+    now: () => t,
+    setTimeout: (fn, ms) => { const h = { fn, at: t + ms }; timers.push(h); return h; },
+    clearTimeout: (h) => { timers = timers.filter((x) => x !== h); },
+    advance(ms) {
+      t += ms;
+      const due = timers.filter((x) => x.at <= t);
+      timers = timers.filter((x) => x.at > t);
+      due.forEach((x) => x.fn());
+    },
+  };
+};
+
+test("attempt deadline from expires: aborts fetch, disposes handlers, retries", async () => {
+  const clock = fakeClock();
+  const disposed = [];
+  let signal;
+  let calls = 0;
+  const deps = {
+    clock,
+    api: {
+      challenge: async (s) => { signal = s; calls++; return { ...challenge("a"), expires: 40000 }; },
+      redeem: async () => "/ok",
+    },
+    handlers: { a: { ...fakeHandler("a", disposed), solve: () => new Promise(() => {}) } },
+    env: {}, state: "S", ui: makeUI(), texts,
+  };
+  const sleeps = [];
+  run(deps, (ms) => { sleeps.push(ms); return new Promise(() => {}); }); // parks in the retry sleep
+  await new Promise((r) => setImmediate(r));
+  clock.advance(34999);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(signal.aborted, false);
+  clock.advance(1);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(signal.aborted, true);
+  assert.deepEqual(disposed, ["a"]);
+  assert.deepEqual(sleeps, [1000]); // deadline is a retryable error
+  assert.equal(calls, 1);
+});
+
+test("deadline while fetching the challenge is retryable", async () => {
+  const clock = fakeClock();
+  let n = 0;
+  const deps = {
+    clock,
+    api: {
+      challenge: (s) => {
+        n++;
+        if (n > 1) return Promise.resolve({ ...challenge("a"), expires: 1e12 });
+        return new Promise((_, rej) => s.addEventListener("abort", () => rej(new Error("aborted"))));
+      },
+      redeem: async () => "/ok",
+    },
+    handlers: { a: fakeHandler("a", []) }, env: {}, state: "S", ui: makeUI(), texts,
+  };
+  const p = run(deps, async () => {});
+  await new Promise((r) => setImmediate(r));
+  clock.advance(30000);
+  assert.deepEqual(await p, { outcome: "success", returnTo: "/ok" });
+  assert.equal(n, 2);
+});

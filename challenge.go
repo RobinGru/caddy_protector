@@ -41,6 +41,7 @@ func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request)
 	data := map[string]any{
 		"WidgetScriptURL": bb.gate.AssetURL(widget.ScriptName),
 		"WidgetStyleURL":  bb.gate.AssetURL(widget.StyleName),
+		"LicenseURL":      bb.gate.AssetURL(gate.LicenseName),
 		// configJSON is produced by encoding/json, which escapes HTML-sensitive characters.
 		"ConfigJSON": template.JS(string(configJSON)), // #nosec G203 -- safe JSON for an inline script.
 		"CSPNonce":   "",

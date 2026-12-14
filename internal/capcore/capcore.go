@@ -154,12 +154,23 @@ const ReasonInvalidBody = "invalid_body"
 // ErrInvalidBody means the redeem body is not a JSON object.
 var ErrInvalidBody = errors.New("capcore: redeem body is not a JSON object")
 
+// ErrTooManySolutions means the "solutions" array has more elements than any
+// challenge this package mints can have (maxHashwxCount hashwx entries plus
+// the instrumentation entry). Callers answer it as invalid_solutions.
+var ErrTooManySolutions = errors.New("capcore: too many solutions")
+
+// maxSolutions is the largest valid solutions count.
+const maxSolutions = maxHashwxCount + 1
+
 // DecodeRedeemRequest decodes a redeem body with capjs-core's leniency: extra
 // fields are ignored ("state" is passed through), a non-string token yields an empty token
 // (-> missing_token) and a non-array "solutions" yields nil (->
 // missing_solutions). Only a body that is not a JSON object fails
 // (-> invalid_body). Arrays as top-level value are rejected too (upstream
-// reports missing_token for them). Callers must bound len(data) beforehand.
+// reports missing_token for them). The solutions array is decoded element by
+// element and aborts with ErrTooManySolutions after maxSolutions elements, so
+// a body of many tiny elements cannot force a large allocation. Callers must
+// bound len(data) beforehand.
 func DecodeRedeemRequest(data []byte) (RedeemRequest, error) {
 	var raw map[string]json.RawMessage // case-sensitive keys, like JS
 	data = bytes.TrimSpace(data)
@@ -181,13 +192,34 @@ func DecodeRedeemRequest(data []byte) (RedeemRequest, error) {
 		}
 	}
 	if len(raw["solutions"]) > 0 && raw["solutions"][0] == '[' {
-		sols := []Solution{}
-		if err := json.Unmarshal(raw["solutions"], &sols); err != nil {
-			return RedeemRequest{}, ErrInvalidBody
+		sols, err := decodeSolutions(raw["solutions"])
+		if err != nil {
+			return RedeemRequest{}, err
 		}
 		req.Solutions = sols
 	}
 	return req, nil
+}
+
+// decodeSolutions streams a JSON array of solutions (already validated as
+// well-formed JSON) and stops after maxSolutions elements.
+func decodeSolutions(data json.RawMessage) ([]Solution, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if _, err := dec.Token(); err != nil { // '['
+		return nil, ErrInvalidBody
+	}
+	sols := []Solution{}
+	for dec.More() {
+		if len(sols) >= maxSolutions {
+			return nil, ErrTooManySolutions
+		}
+		var sol Solution
+		if err := dec.Decode(&sol); err != nil {
+			return nil, ErrInvalidBody
+		}
+		sols = append(sols, sol)
+	}
+	return sols, nil
 }
 
 // Result is the outcome of Redeem.

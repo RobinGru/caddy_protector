@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -561,4 +562,43 @@ func FuzzParseNonce(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestDecodeRedeemRequestBoundsSolutions(t *testing.T) {
+	body := func(n int) []byte {
+		return []byte(`{"token":"t","solutions":[` + strings.TrimSuffix(strings.Repeat("{},", n), ",") + `]}`)
+	}
+	if req, err := DecodeRedeemRequest(body(maxSolutions)); err != nil || len(req.Solutions) != maxSolutions {
+		t.Fatalf("%d solutions: %d, %v", maxSolutions, len(req.Solutions), err)
+	}
+	for _, n := range []int{maxSolutions + 1, 85000} {
+		if _, err := DecodeRedeemRequest(body(n)); !errors.Is(err, ErrTooManySolutions) {
+			t.Errorf("%d solutions: err = %v", n, err)
+		}
+	}
+	// Non-array, malformed and deeply nested elements stay bounded and valid.
+	if _, err := DecodeRedeemRequest([]byte(`{"solutions":[{"nonce":"1"},5,[[[]]],null,"x"]}`)); err != nil {
+		t.Fatalf("mixed elements: %v", err)
+	}
+}
+
+// BenchmarkDecodeRedeemRequestOversized shows the allocation of the largest
+// body the gate accepts (256 KiB of "{}," elements): it must stay far below
+// the former unbounded materialisation of ~85k elements (about 72 MB).
+func BenchmarkDecodeRedeemRequestOversized(b *testing.B) {
+	body := []byte(`{"token":"t","solutions":[` + strings.Repeat("{},", 85000) + `{}]}`)
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := DecodeRedeemRequest(body); !errors.Is(err, ErrTooManySolutions) {
+			b.Fatal(err)
+		}
+	}
+}
+
+func TestDecodeRedeemRequestOversizedAllocatesLittle(t *testing.T) {
+	body := []byte(`{"token":"t","solutions":[` + strings.Repeat("{},", 85000) + `{}]}`)
+	allocs := testing.AllocsPerRun(3, func() { _, _ = DecodeRedeemRequest(body) })
+	if allocs > 2000 {
+		t.Fatalf("%v allocations for an oversized solutions array", allocs)
+	}
 }

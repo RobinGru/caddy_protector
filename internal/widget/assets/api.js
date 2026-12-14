@@ -3,7 +3,7 @@
 import { ChallengeError, errorForStatus } from "./retry.js";
 
 export function createApi(endpoint, fetchFn = fetch) {
-  const post = async (path, body) => {
+  const post = async (path, body, signal) => {
     let res;
     try {
       res = await fetchFn(endpoint + path, {
@@ -12,6 +12,7 @@ export function createApi(endpoint, fetchFn = fetch) {
         body: JSON.stringify(body),
         credentials: "same-origin",
         cache: "no-store",
+        signal,
       });
     } catch (err) {
       throw new ChallengeError("retryable", `network: ${err.message}`);
@@ -30,8 +31,8 @@ export function createApi(endpoint, fetchFn = fetch) {
 
   return {
     // Cap format-2 challenge: {token, challenges: [{protocol, payload}], ...}
-    async challenge() {
-      const ch = await post("challenge", {});
+    async challenge(signal) {
+      const ch = await post("challenge", {}, signal);
       if (!ch || typeof ch.token !== "string" || !Array.isArray(ch.challenges) ||
           ch.challenges.length === 0) {
         throw new ChallengeError("retryable", "invalid challenge");
@@ -39,8 +40,8 @@ export function createApi(endpoint, fetchFn = fetch) {
       return ch;
     },
     // Resolves to the validated returnTo path.
-    async redeem(token, solutions, state) {
-      const res = await post("redeem", { token, solutions, state });
+    async redeem(token, solutions, state, signal) {
+      const res = await post("redeem", { token, solutions, state }, signal);
       if (!res || res.success !== true) throw new ChallengeError("retryable", "redeem failed");
       return safeReturnTo(res.returnTo);
     },

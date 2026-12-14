@@ -59,3 +59,11 @@ test("unavailable, throwing or corrupt storage never trips", () => {
   g.recordSuccess("/a");
   assert.equal(g.tripped("/a"), false);
 });
+
+test("trips by page URL even if the server normalized returnTo differently", () => {
+  const g = createLoopGuard(memStorage(), () => 1000);
+  for (let i = 0; i < MAX_REDEEMS; i++) g.recordSuccess("/a?x=1", "/a?x=1#frag%41");
+  assert.equal(g.tripped("/a?x=1#frag%41"), true);
+  assert.equal(g.tripped("/a?x=1"), true);
+  assert.equal(g.tripped("/other"), false);
+});

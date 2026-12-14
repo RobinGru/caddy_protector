@@ -13,3 +13,8 @@ var WASM []byte
 //
 //go:embed LICENSE
 var LICENSE []byte
+
+// GPL is the GPL-3.0 text the LGPL-3.0 incorporates by reference.
+//
+//go:embed COPYING.GPL
+var GPL []byte

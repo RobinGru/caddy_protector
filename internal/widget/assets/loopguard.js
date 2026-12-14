@@ -17,22 +17,27 @@ export function createLoopGuard(storage, now = Date.now) {
   const write = (v) => {
     try { storage.setItem(KEY, JSON.stringify(v)); } catch { /* guard disabled */ }
   };
-  const current = (returnTo) => {
+  // The server normalizes returnTo, so the page's own URL (`here`) may differ
+  // from it; an entry therefore matches either the server's returnTo or the
+  // page URL the redeem happened on.
+  const current = (key) => {
     const v = storage && read();
-    return v && v.returnTo === returnTo && now() - v.ts >= 0 && now() - v.ts < WINDOW_MS ? v : null;
+    return v && (v.returnTo === key || v.here === key) && now() - v.ts >= 0 && now() - v.ts < WINDOW_MS ? v : null;
   };
 
   return {
-    // True if returnTo was already redeemed successfully MAX_REDEEMS times recently.
-    tripped(returnTo) {
-      const v = current(returnTo);
+    // True if this page (path+search as seen by the browser) was already
+    // redeemed successfully MAX_REDEEMS times recently.
+    tripped(here) {
+      const v = current(here);
       return v !== null && v.count >= MAX_REDEEMS;
     },
-    // Call after a successful redeem, before redirecting.
-    recordSuccess(returnTo) {
+    // Call after a successful redeem, before redirecting: returnTo is the
+    // server's value, here the page URL the challenge was served on.
+    recordSuccess(returnTo, here = returnTo) {
       if (!storage) return;
-      const v = current(returnTo);
-      write({ returnTo, count: v ? v.count + 1 : 1, ts: now() });
+      const v = current(here) || current(returnTo);
+      write({ returnTo, here, count: v ? v.count + 1 : 1, ts: now() });
     },
     reset() {
       if (!storage) return;
