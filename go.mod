@@ -6,7 +6,7 @@ require (
 	github.com/caddyserver/caddy/v2 v2.11.9
 	github.com/oschwald/maxminddb-golang/v2 v2.9.1
 	github.com/tetratelabs/wazero v1.12.0
-	github.com/zeebo/blake3 v0.2.4
+	github.com/zeebo/blake3 v0.3.0
 	go.uber.org/zap v1.28.0
 )
 
