@@ -85,15 +85,12 @@ func (g *Gate) handleRedeem(w http.ResponseWriter, r *http.Request, addr netip.A
 		g.reject(w, ip, capcore.ReasonInvalidBody)
 		return
 	}
-	var extra struct {
-		State string `json:"state"`
-	}
-	if err := json.Unmarshal(body, &extra); err != nil || strings.TrimSpace(extra.State) == "" {
+	if strings.TrimSpace(req.State) == "" {
 		g.reject(w, ip, "missing_state")
 		return
 	}
 	now := g.now()
-	state, err := g.verifyReturnState(extra.State, now)
+	state, err := g.verifyReturnState(req.State, now)
 	if errors.Is(err, errStateExpired) {
 		g.logger.Info("Redeem abgelehnt: Return-State abgelaufen", zap.String("client_ip", ip))
 		writeJSON(w, http.StatusGone, apiError{Reason: "state_expired"})

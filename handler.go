@@ -84,12 +84,8 @@ func (bb *CaddyProtector) ServeHTTP(w http.ResponseWriter, r *http.Request, next
 	return bb.serveChallenge(w, r)
 }
 
-func safeReturnPathFrom(returnPath string) string {
-	return gate.SafeReturnPath(returnPath)
-}
-
 func safeReturnPath(r *http.Request) string {
-	return safeReturnPathFrom(r.URL.RequestURI())
+	return gate.SafeReturnPath(r.URL.RequestURI())
 }
 
 // getOriginalPath ermittelt den ursprünglichen Pfad aus dem Caddy-Replacer,
@@ -102,7 +98,7 @@ func (bb *CaddyProtector) getOriginalPath(r *http.Request) string {
 		if found {
 			origURI, ok := val.(string)
 			if ok && origURI != "" && origURI[0] == '/' {
-				return safeReturnPathFrom(origURI)
+				return gate.SafeReturnPath(origURI)
 			}
 		}
 	}

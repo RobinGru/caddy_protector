@@ -8,3 +8,8 @@ import _ "embed"
 //
 //go:embed hashwx.wasm
 var WASM []byte
+
+// LICENSE is the LGPL-3.0 text covering hashwx.wasm.
+//
+//go:embed LICENSE
+var LICENSE []byte

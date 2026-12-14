@@ -21,19 +21,24 @@ func mustHex(tb testing.TB, s string) []byte {
 
 func sha256Sum(b []byte) [32]byte { return sha256.Sum256(b) }
 
+func consume(s NonceStore, key string, ttl time.Duration, now time.Time) bool {
+	ok, _ := s.TryConsume(key, ttl, now)
+	return ok
+}
+
 func TestMemoryStoreBasics(t *testing.T) {
 	s := NewMemoryNonceStore(10)
-	if !s.Consume("a", time.Minute, t0) {
+	if !consume(s, "a", time.Minute, t0) {
 		t.Fatal("first consume failed")
 	}
-	if s.Consume("a", time.Minute, t0.Add(time.Second)) {
+	if consume(s, "a", time.Minute, t0.Add(time.Second)) {
 		t.Fatal("replay accepted")
 	}
-	if !s.Consume("b", time.Minute, t0) {
+	if !consume(s, "b", time.Minute, t0) {
 		t.Fatal("other key rejected")
 	}
 	// After the TTL the key may be consumed again (token itself is expired by then).
-	if !s.Consume("a", time.Minute, t0.Add(time.Minute)) {
+	if !consume(s, "a", time.Minute, t0.Add(time.Minute)) {
 		t.Fatal("expired key still blocked")
 	}
 }
@@ -45,7 +50,7 @@ func TestMemoryStoreDefaultsAndBounds(t *testing.T) {
 	}
 	s := NewMemoryNonceStore(3).(*memoryNonceStore)
 	for i := 0; i < 3; i++ {
-		if !s.Consume(strconv.Itoa(i), time.Hour, t0) {
+		if !consume(s, strconv.Itoa(i), time.Hour, t0) {
 			t.Fatal(i)
 		}
 	}
@@ -64,11 +69,11 @@ func TestMemoryStoreDefaultsAndBounds(t *testing.T) {
 
 func TestMemoryStoreEvictsExpired(t *testing.T) {
 	s := NewMemoryNonceStore(3).(*memoryNonceStore)
-	s.Consume("a", time.Second, t0)
-	s.Consume("b", time.Second, t0)
-	s.Consume("c", time.Hour, t0)
+	consume(s, "a", time.Second, t0)
+	consume(s, "b", time.Second, t0)
+	consume(s, "c", time.Hour, t0)
 	// Full; "a" and "b" expired -> a full sweep frees room.
-	if !s.Consume("d", time.Hour, t0.Add(2*time.Second)) {
+	if !consume(s, "d", time.Hour, t0.Add(2*time.Second)) {
 		t.Fatal("expired entries were not evicted when full")
 	}
 	if len(s.entries) != 2 {
@@ -80,10 +85,10 @@ func TestMemoryStorePeriodicSweepBoundsMemory(t *testing.T) {
 	s := NewMemoryNonceStore(1_000_000).(*memoryNonceStore)
 	now := t0
 	for i := 0; i < 1000; i++ {
-		s.Consume("old"+strconv.Itoa(i), time.Second, now)
+		consume(s, "old"+strconv.Itoa(i), time.Second, now)
 	}
 	later := now.Add(sweepInterval + time.Minute)
-	s.Consume("fresh", time.Hour, later)
+	consume(s, "fresh", time.Hour, later)
 	if len(s.entries) != 1 {
 		t.Fatalf("entries after periodic sweep = %d, want 1", len(s.entries))
 	}
@@ -91,8 +96,8 @@ func TestMemoryStorePeriodicSweepBoundsMemory(t *testing.T) {
 
 func TestMemoryStoreFullSweepIsRateLimited(t *testing.T) {
 	s := NewMemoryNonceStore(2).(*memoryNonceStore)
-	s.Consume("a", time.Hour, t0)
-	s.Consume("b", time.Hour, t0)
+	consume(s, "a", time.Hour, t0)
+	consume(s, "b", time.Hour, t0)
 	s.TryConsume("c", time.Hour, t0) // full, sweeps
 	first := s.nextFullSweep
 	s.TryConsume("d", time.Hour, t0.Add(10*time.Millisecond))
@@ -110,7 +115,7 @@ func TestMemoryStoreConcurrent(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for i := 0; i < 200; i++ {
-				if s.Consume("k"+strconv.Itoa(i), time.Hour, t0) {
+				if consume(s, "k"+strconv.Itoa(i), time.Hour, t0) {
 					wins.Add(1)
 				}
 			}

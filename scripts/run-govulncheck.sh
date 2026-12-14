@@ -3,7 +3,11 @@ set -eu
 
 # govulncheck ruft `go list` auf; lokal kann `go` auf PATH ein älteres Go sein, das erst per
 # Toolchain-Wechsel die Version aus go.mod startet. Die gewählte Toolchain direkt verwenden.
-PATH="$(go env GOROOT)/bin:$(go env GOPATH)/bin:$PATH"
+# govulncheck und jq kommen aus dem PATH des Aufrufers.
+#
+# Überschreibungen (nur für Tests): GOVULNCHECK_TODAY (JJJJ-MM-TT, Standard: heutiges UTC-Datum) und
+# GOVULNCHECK_EXCEPTIONS_FILE (Standard: scripts/govulncheck-exceptions.txt).
+PATH="$(go env GOROOT)/bin:$PATH"
 export PATH
 for tool in govulncheck jq; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
@@ -12,7 +16,7 @@ for tool in govulncheck jq; do
 	fi
 done
 
-exceptions_file="$(dirname "$0")/govulncheck-exceptions.txt"
+exceptions_file="${GOVULNCHECK_EXCEPTIONS_FILE:-$(dirname "$0")/govulncheck-exceptions.txt}"
 output=$(mktemp)
 errors=$(mktemp)
 trap 'rm -f "$output" "$errors"' EXIT
@@ -32,7 +36,8 @@ print_failure_output() {
 
 # Gibt die IDs aus, deren Trace eine Funktion erreicht (wie der Textmodus).
 affected_ids() {
-	jq -r 'select(.finding != null) | select(.finding.trace[0].function != null) | .finding.osv' "$output" | sort -u
+	jq_out=$(jq -r 'select(.finding != null) | select(.finding.trace[0].function != null) | .finding.osv' "$output") || return 1
+	[ -z "$jq_out" ] || printf '%s\n' "$jq_out" | sort -u
 }
 
 # evaluate_findings <heute JJJJ-MM-TT>: 0 = bestanden, 1 = nicht ausgenommene oder abgelaufene IDs.
@@ -70,7 +75,7 @@ evaluate_findings() {
 }
 
 finish_ok() {
-	evaluate_findings "$(date -u +%F)"
+	evaluate_findings "${GOVULNCHECK_TODAY:-$(date -u +%F)}"
 	exit $?
 }
 

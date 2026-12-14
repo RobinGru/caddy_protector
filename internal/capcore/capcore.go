@@ -111,6 +111,9 @@ func (s *Solution) UnmarshalJSON(data []byte) error {
 type RedeemRequest struct {
 	Token     string     `json:"token"`
 	Solutions []Solution `json:"solutions"`
+	// State is the opaque caller-defined "state" field, passed through
+	// unchanged ("" when missing or not a string). Redeem ignores it.
+	State string `json:"state"`
 }
 
 // ReasonInvalidBody is returned by callers when DecodeRedeemRequest fails.
@@ -120,7 +123,7 @@ const ReasonInvalidBody = "invalid_body"
 var ErrInvalidBody = errors.New("capcore: redeem body is not a JSON object")
 
 // DecodeRedeemRequest decodes a redeem body with capjs-core's leniency: extra
-// fields (e.g. "state") are ignored, a non-string token yields an empty token
+// fields are ignored ("state" is passed through), a non-string token yields an empty token
 // (-> missing_token) and a non-array "solutions" yields nil (->
 // missing_solutions). Only a body that is not a JSON object fails
 // (-> invalid_body). Arrays as top-level value are rejected too (upstream
@@ -137,6 +140,11 @@ func DecodeRedeemRequest(data []byte) (RedeemRequest, error) {
 	var req RedeemRequest
 	if len(raw["token"]) > 0 && raw["token"][0] == '"' {
 		if err := json.Unmarshal(raw["token"], &req.Token); err != nil {
+			return RedeemRequest{}, ErrInvalidBody
+		}
+	}
+	if len(raw["state"]) > 0 && raw["state"][0] == '"' {
+		if err := json.Unmarshal(raw["state"], &req.State); err != nil {
 			return RedeemRequest{}, ErrInvalidBody
 		}
 	}
@@ -346,16 +354,14 @@ func (s *Server) Redeem(ctx context.Context, scope string, req RedeemRequest, no
 	if !ok {
 		return fail(ReasonInvalidToken)
 	}
-	ttl := time.Duration(max(1, payload.Exp-nowMs)) * time.Millisecond
-	if fs, ok := s.store.(fullAwareStore); ok {
-		consumed, full := fs.TryConsume(sig, ttl, now)
-		if full {
-			return fail(ReasonNonceStoreFull)
-		}
-		if !consumed {
-			return fail(ReasonAlreadyRedeemed)
-		}
-	} else if !s.store.Consume(sig, ttl, now) {
+	// The token stays redeemable through the whole millisecond payload.Exp, so
+	// the replay record must outlive it by one more millisecond.
+	ttl := time.Duration(payload.Exp-nowMs+1) * time.Millisecond
+	consumed, full := s.store.TryConsume(sig, ttl, now)
+	if full {
+		return fail(ReasonNonceStoreFull)
+	}
+	if !consumed {
 		return fail(ReasonAlreadyRedeemed)
 	}
 	return Result{Success: true, Expires: now.Add(s.cfg.TokenTTL)}

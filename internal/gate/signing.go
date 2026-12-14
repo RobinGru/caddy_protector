@@ -27,7 +27,7 @@ type returnStateClaims struct {
 // SafeReturnPath normalises a local return path (with optional query) and
 // falls back to "/" for anything that is not a same-origin absolute path.
 func SafeReturnPath(returnPath string) string {
-	if returnPath == "" || returnPath[0] != '/' || strings.HasPrefix(returnPath, "//") {
+	if returnPath == "" || returnPath[0] != '/' || strings.HasPrefix(returnPath, "//") || hasBackslashOrControl(returnPath) {
 		return "/"
 	}
 	rawPath, query, hasQuery := strings.Cut(returnPath, "?")
@@ -44,6 +44,17 @@ func SafeReturnPath(returnPath string) string {
 		return cleanPath + "?" + query
 	}
 	return cleanPath
+}
+
+// hasBackslashOrControl reports a backslash (treated as "/" by browsers) or
+// an ASCII control character (incl. DEL).
+func hasBackslashOrControl(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c == '\\' || c < 0x20 || c == 0x7f {
+			return true
+		}
+	}
+	return false
 }
 
 // NewReturnState signs the (sanitised) return path into an opaque state value
@@ -98,14 +109,14 @@ func verifySignedValue(raw string, key []byte, out any) error {
 	if err != nil {
 		return err
 	}
-	mac, err := base64.RawURLEncoding.DecodeString(macPart)
+	mac, err := base64.RawURLEncoding.Strict().DecodeString(macPart)
 	if err != nil {
 		return fmt.Errorf("MAC konnte nicht dekodiert werden: %w", err)
 	}
 	if subtle.ConstantTimeCompare(expectedMAC, mac) != 1 {
 		return errors.New("MAC ist ungültig")
 	}
-	payloadJSON, err := base64.RawURLEncoding.DecodeString(payloadPart)
+	payloadJSON, err := base64.RawURLEncoding.Strict().DecodeString(payloadPart)
 	if err != nil {
 		return fmt.Errorf("die Nutzdaten konnten nicht dekodiert werden: %w", err)
 	}

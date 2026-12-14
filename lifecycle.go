@@ -51,10 +51,5 @@ func (bb *CaddyProtector) Cleanup() error {
 		bb.countryDone = nil
 	}
 	bb.setCountryDB(nil)
-	if bb.hashPool != nil {
-		pool := bb.hashPool
-		bb.hashPool = nil
-		return pool.Close(context.Background())
-	}
-	return nil
+	return bb.releaseShared()
 }

@@ -2,7 +2,9 @@ package caddyprotector
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path"
 	"strings"
 	"time"
 
@@ -55,6 +57,11 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 	if bb.CookieSameSite == "" {
 		bb.CookieSameSite = "Lax"
 	}
+	// Resolve runtime placeholders such as {env.NAME}; unresolved ones are
+	// rejected by Validate.
+	repl := caddy.NewReplacer()
+	bb.Secret = repl.ReplaceKnown(bb.Secret, "")
+	bb.BypassAPIKey = repl.ReplaceKnown(bb.BypassAPIKey, "")
 	if err := bb.Validate(); err != nil {
 		return err
 	}
@@ -88,7 +95,7 @@ func (bb *CaddyProtector) Provision(ctx caddy.Context) error {
 		bb.logCountryDBLoaded("initial", countryDB)
 	}
 
-	if err := bb.startGate(ctx.Context); err != nil {
+	if err := bb.startGate(); err != nil {
 		return err
 	}
 
@@ -168,11 +175,17 @@ func (bb *CaddyProtector) Validate() error {
 	if len(bb.Secret) < minSecretBytes || strings.TrimSpace(bb.Secret) != bb.Secret {
 		return fmt.Errorf("secret muss mindestens %d Byte lang sein und darf keine führenden oder abschließenden Leerzeichen enthalten", minSecretBytes)
 	}
+	if hasPlaceholder(bb.Secret) {
+		return fmt.Errorf("secret enthält einen nicht aufgelösten Platzhalter ({...})")
+	}
+	if hasPlaceholder(bb.BypassAPIKey) {
+		return fmt.Errorf("bypass_api_key enthält einen nicht aufgelösten Platzhalter ({...})")
+	}
 	if bb.BypassAPIKey != "" && (len(bb.BypassAPIKey) < 32 || strings.TrimSpace(bb.BypassAPIKey) != bb.BypassAPIKey) {
 		return fmt.Errorf("bypass_api_key muss mindestens 32 Byte lang sein und darf keine führenden oder abschließenden Leerzeichen enthalten")
 	}
-	if len(bb.EndpointPrefix) < 2 || bb.EndpointPrefix[0] != '/' || bb.EndpointPrefix[len(bb.EndpointPrefix)-1] != '/' {
-		return fmt.Errorf("endpoint_prefix muss mit '/' beginnen und enden")
+	if err := validateEndpointPrefix(bb.EndpointPrefix); err != nil {
+		return err
 	}
 	if bb.Difficulty < 1 || bb.Difficulty > maxDifficulty {
 		return fmt.Errorf("difficulty muss zwischen 1 und %d liegen", maxDifficulty)
@@ -201,6 +214,31 @@ func (bb *CaddyProtector) Validate() error {
 	}
 	if err := bb.compileRequestRules(); err != nil {
 		return err
+	}
+	return nil
+}
+
+// hasPlaceholder reports leftover "{...}" placeholder syntax.
+func hasPlaceholder(v string) bool {
+	open := strings.IndexByte(v, '{')
+	return open >= 0 && strings.IndexByte(v[open:], '}') >= 0
+}
+
+// validateEndpointPrefix requires a canonical local absolute path below "/":
+// it starts and ends with "/", has no empty, "." or ".." segments and only
+// printable ASCII without '\\', '?', '#' or '%'.
+func validateEndpointPrefix(prefix string) error {
+	const msg = "endpoint_prefix muss ein kanonischer lokaler Pfad sein: mit '/' beginnen und enden, nicht nur '/', ohne '//', '.'- oder '..'-Segmente und ohne Leerzeichen, Steuerzeichen oder die Zeichen \\ ? # %"
+	if len(prefix) < 2 || prefix[0] != '/' || prefix[len(prefix)-1] != '/' {
+		return errors.New(msg)
+	}
+	for i := 0; i < len(prefix); i++ {
+		if c := prefix[i]; c <= ' ' || c >= 0x7f || strings.IndexByte(`\?#%`, c) >= 0 {
+			return errors.New(msg)
+		}
+	}
+	if path.Clean(prefix)+"/" != prefix {
+		return errors.New(msg)
 	}
 	return nil
 }

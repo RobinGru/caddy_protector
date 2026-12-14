@@ -208,7 +208,9 @@ type CaddyProtector struct {
 	cookieMACKey          []byte
 	challengeKey          []byte
 	gate                  *gate.Gate
-	hashPool              *hashwx.Pool
+	hashPool              *hashwx.Pool // shared, see shared.go
+	nonceKey              string       // key of the shared nonce store, "" if not held
+	stateKey              string       // key of the shared gate state, "" if not held
 	testNow               func() time.Time
 	compiledPathRules     []compiledStringRule
 	compiledQueryRules    []compiledStringRule

@@ -296,21 +296,73 @@ func TestRateLimitAnswers429WithRetryAfter(t *testing.T) {
 	}
 }
 
-func TestRateLimiterBoundsState(t *testing.T) {
+func TestRateLimiterOverflowBucketServesNewClientsWhenFull(t *testing.T) {
 	l := newRateLimiter(30)
 	now := time.Unix(1_800_000_000, 0)
-	for i := 0; i < maxRateLimitEntries+1; i++ {
+	for i := 0; i < maxRateLimitEntries; i++ {
 		addr := netip.AddrFrom4([4]byte{10, byte(i >> 8), byte(i), 1})
-		allowed, _ := l.allow(addr, now)
-		if allowed != (i < maxRateLimitEntries) {
-			t.Fatalf("entry %d allowed = %v", i, allowed)
+		if allowed, _, overflowed := l.allow(addr, now); !allowed || overflowed {
+			t.Fatalf("entry %d allowed=%v overflowed=%v", i, allowed, overflowed)
 		}
 	}
-	if allowed, _ := l.allow(netip.MustParseAddr("192.0.2.1"), now.Add(time.Minute)); !allowed {
-		t.Fatal("expired entries were not reclaimed")
+	// New clients are served from the shared overflow bucket (burst 10x).
+	served := 0
+	for i := 0; i < 400; i++ {
+		addr := netip.AddrFrom4([4]byte{192, 0, 2, byte(i)})
+		allowed, _, overflowed := l.allow(addr, now)
+		if !overflowed {
+			t.Fatalf("client %d was tracked despite full table", i)
+		}
+		if allowed {
+			served++
+		}
+	}
+	if served != 30*overflowFactor {
+		t.Fatalf("overflow bucket served %d, want %d", served, 30*overflowFactor)
+	}
+	if len(l.entries) != maxRateLimitEntries {
+		t.Fatalf("entries = %d", len(l.entries))
+	}
+	// Idle entries are swept and new clients are tracked again.
+	if allowed, _, overflowed := l.allow(netip.MustParseAddr("192.0.2.1"), now.Add(time.Minute)); !allowed || overflowed {
+		t.Fatalf("expired entries were not reclaimed: allowed=%v overflowed=%v", allowed, overflowed)
 	}
 	if len(l.entries) != 1 {
 		t.Fatalf("entries = %d, want 1", len(l.entries))
+	}
+}
+
+func TestRateLimiterSharesIPv6Prefix(t *testing.T) {
+	l := newRateLimiter(2)
+	now := time.Unix(1_800_000_000, 0)
+	for _, ip := range []string{"2001:db8:1:2::1", "2001:db8:1:2:ffff::9"} {
+		if allowed, _, _ := l.allow(netip.MustParseAddr(ip), now); !allowed {
+			t.Fatalf("%s rejected", ip)
+		}
+	}
+	if allowed, _, _ := l.allow(netip.MustParseAddr("2001:db8:1:2:abcd::1"), now); allowed {
+		t.Fatal("same /64 did not share the bucket")
+	}
+	if allowed, _, _ := l.allow(netip.MustParseAddr("2001:db8:1:3::1"), now); !allowed {
+		t.Fatal("other /64 shares the bucket")
+	}
+}
+
+func TestSharedStateSurvivesNewGate(t *testing.T) {
+	state := NewState(100, 5, 2)
+	e1 := newEnv(t, func(c *Config) { c.State = state })
+	rr := issueCookie(t, e1, "UA")
+	e2 := newEnv(t, func(c *Config) { c.State = state })
+	if e1.gate.limiter != e2.gate.limiter || e1.gate.budget != e2.gate.budget {
+		t.Fatal("state not shared")
+	}
+	for i := 0; i < 5; i++ {
+		if !e1.gate.CheckCookie(cookieRequest(rr, "UA"), "192.0.2.1") {
+			t.Fatalf("request %d rejected", i)
+		}
+	}
+	if e2.gate.CheckCookie(cookieRequest(rr, "UA"), "192.0.2.1") {
+		t.Fatal("budget was not shared with the second gate")
 	}
 }
 
@@ -333,6 +385,23 @@ func TestCookieBoundToUserAgent(t *testing.T) {
 	}
 	if e.gate.CheckCookie(cookieRequest(rr, "Other/2"), "192.0.2.1") {
 		t.Fatal("different UA accepted")
+	}
+}
+
+func TestCookieBoundToHost(t *testing.T) {
+	e := newEnv(t, nil)
+	rr := issueCookie(t, e, "UA") // issued for "/" on the request's host
+	req := cookieRequest(rr, "UA")
+	if !e.gate.CheckCookie(req, "192.0.2.1") {
+		t.Fatal("same host rejected")
+	}
+	req.Host = strings.ToUpper(testHost) + ":8443"
+	if !e.gate.CheckCookie(req, "192.0.2.1") {
+		t.Fatal("same normalized host (case, port) rejected")
+	}
+	req.Host = "other.example.org"
+	if e.gate.CheckCookie(req, "192.0.2.1") {
+		t.Fatal("cookie accepted on another host with the same secret")
 	}
 }
 
@@ -458,6 +527,23 @@ func TestAssets(t *testing.T) {
 	}
 }
 
+func TestLicenseNoticeIsServed(t *testing.T) {
+	e := newEnv(t, nil)
+	rr := e.do(http.MethodGet, "/__cp/"+LicenseName, "192.0.2.1", "UA", nil)
+	if rr.Code != http.StatusOK || !strings.HasPrefix(rr.Header().Get("Content-Type"), "text/plain") {
+		t.Fatalf("status = %d, Content-Type = %q", rr.Code, rr.Header().Get("Content-Type"))
+	}
+	body := rr.Body.String()
+	for _, want := range []string{"tevador/hashwx", "74b567a31276a4c5d7cb232a5b7639467f49f961", "GNU LESSER GENERAL PUBLIC LICENSE"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("license asset lacks %q", want)
+		}
+	}
+	if rr.Header().Get("ETag") == "" {
+		t.Fatal("no ETag")
+	}
+}
+
 func TestAssetContentTypesAndCaching(t *testing.T) {
 	e := newEnv(t, nil)
 	for name, want := range map[string]string{
@@ -528,6 +614,7 @@ func TestNewValidation(t *testing.T) {
 func TestSafeReturnPath(t *testing.T) {
 	for in, want := range map[string]string{
 		"/a/b?x=1": "/a/b?x=1", "/a/../b": "/b", "//evil.com": "/", "https://x": "/", "": "/", "/a/": "/a/",
+		"/\\evil.example": "/", "/a\\b": "/", "/a?x=\\y": "/", "/a\nb": "/", "/a?x=\r\n": "/", "/a\x00": "/", "/a\x7f": "/",
 	} {
 		if got := SafeReturnPath(in); got != want {
 			t.Errorf("SafeReturnPath(%q) = %q, want %q", in, got, want)

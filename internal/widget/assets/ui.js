@@ -8,6 +8,7 @@ export const TEXTS = {
   waiting: "Bitte einen Moment warten …",
   denied: "Zugriff verweigert.",
   failed: "Die Sicherheitsprüfung ist fehlgeschlagen.",
+  noCookies: "Cookies sind erforderlich.",
   unsupported: "Dieser Browser wird nicht unterstützt.",
   badConfig: "Die Seite ist fehlerhaft konfiguriert.",
 };

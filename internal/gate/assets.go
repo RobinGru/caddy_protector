@@ -11,8 +11,12 @@ import (
 	"github.com/RobinGru/caddy_protector/v2/internal/widget"
 )
 
-// WASMName is the asset name of the hashwx WebAssembly module.
-const WASMName = "hashwx.wasm"
+const (
+	// WASMName is the asset name of the hashwx WebAssembly module.
+	WASMName = "hashwx.wasm"
+	// LicenseName is the asset name of the LGPL notice for the module.
+	LicenseName = "hashwx.LICENSE.txt"
+)
 
 type asset struct {
 	contentType string
@@ -35,6 +39,9 @@ func loadAssets() (map[string]asset, error) {
 	wasm := hashwx.WASM()
 	sum := sha256.Sum256(wasm)
 	assets[WASMName] = asset{contentType: "application/wasm", data: wasm, hash: hex.EncodeToString(sum[:])[:16]}
+	license := hashwx.License()
+	sum = sha256.Sum256(license)
+	assets[LicenseName] = asset{contentType: "text/plain; charset=utf-8", data: license, hash: hex.EncodeToString(sum[:])[:16]}
 	return assets, nil
 }
 

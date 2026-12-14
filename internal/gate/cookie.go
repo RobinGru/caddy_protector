@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"io"
 	"net/http"
 	"net/netip"
 	"sync"
@@ -25,6 +26,7 @@ const (
 type allowCookieClaims struct {
 	Version   int    `json:"v"`
 	ID        string `json:"id"`
+	Host      string `json:"h"`
 	UA        string `json:"ua"`
 	IssuedAt  int64  `json:"iat"`
 	ExpiresAt int64  `json:"exp"`
@@ -36,16 +38,17 @@ func uaFingerprint(userAgent string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])[:uaHashLen]
 }
 
-// WriteCookie issues the allow cookie for the request's User-Agent.
+// writeCookie issues the allow cookie for the request's host and User-Agent.
 func (g *Gate) writeCookie(w http.ResponseWriter, r *http.Request, now time.Time) error {
 	id := make([]byte, 16)
-	if _, err := g.random.Read(id); err != nil {
+	if _, err := io.ReadFull(g.random, id); err != nil {
 		return err
 	}
 	expires := now.Add(g.allowFor)
 	value, err := signValue(allowCookieClaims{
 		Version:   cookieVersion,
 		ID:        hex.EncodeToString(id),
+		Host:      Scope(r),
 		UA:        uaFingerprint(r.UserAgent()),
 		IssuedAt:  now.Unix(),
 		ExpiresAt: expires.Unix(),
@@ -70,7 +73,7 @@ func (g *Gate) writeCookie(w http.ResponseWriter, r *http.Request, now time.Time
 }
 
 // CheckCookie reports whether r carries a valid allow cookie: signature,
-// version, validity window, User-Agent binding and per-cookie budget. A
+// version, validity window, host and User-Agent binding and per-cookie budget. A
 // rejected binding or budget is logged at Info and counts as "no cookie".
 func (g *Gate) CheckCookie(r *http.Request, clientIP string) bool {
 	cookie, err := r.Cookie(g.cookie.Name)
@@ -83,6 +86,10 @@ func (g *Gate) CheckCookie(r *http.Request, clientIP string) bool {
 	}
 	now := g.now()
 	if claims.Version != cookieVersion || claims.ID == "" || claims.ExpiresAt <= now.Unix() || claims.IssuedAt > now.Unix() {
+		return false
+	}
+	if claims.Host != Scope(r) {
+		g.logger.Info("Freigabe-Cookie wurde für einen anderen Host ausgestellt", zap.String("client_ip", truncateIP(clientIP)))
 		return false
 	}
 	if subtle.ConstantTimeCompare([]byte(claims.UA), []byte(uaFingerprint(r.UserAgent()))) != 1 {

@@ -9,10 +9,11 @@ const DEFAULT_RATE_LIMIT_WAIT_S = 2;
 //       "fatal"     cannot succeed by retrying (malformed request, unsupported protocol)
 //       "reload"    the page's return state expired; a page reload gets a fresh one
 export class ChallengeError extends Error {
-  constructor(kind, message, retryAfterS = 0) {
+  constructor(kind, message, retryAfterS = 0, status = 0) {
     super(message);
     this.kind = kind;
     this.retryAfterS = retryAfterS;
+    this.status = status;
   }
 }
 
@@ -24,7 +25,7 @@ export function parseRetryAfter(value) {
 
 // Maps a non-2xx HTTP status (plus the optional "reason" of the JSON body) to
 // a ChallengeError. Contract: 403 deliberate, 400 malformed (no retry),
-// 410 state_expired -> reload, 429 honours Retry-After, the rest is technical.
+// 410 state_expired -> reload, 429/503 honour Retry-After, the rest is technical.
 export function errorForStatus(status, retryAfterHeader = null, reason = "") {
   if (status === 403) return new ChallengeError("denied", "http 403");
   if (status === 400) return new ChallengeError("fatal", "http 400");
@@ -33,9 +34,12 @@ export function errorForStatus(status, retryAfterHeader = null, reason = "") {
   }
   if (status === 429) {
     const wait = parseRetryAfter(retryAfterHeader) || DEFAULT_RATE_LIMIT_WAIT_S;
-    return new ChallengeError("retryable", "http 429", wait);
+    return new ChallengeError("retryable", "http 429", wait, status);
   }
-  return new ChallengeError("retryable", `http ${status}`);
+  if (status === 503) {
+    return new ChallengeError("retryable", "http 503", parseRetryAfter(retryAfterHeader), status);
+  }
+  return new ChallengeError("retryable", `http ${status}`, 0, status);
 }
 
 // Decides what to do after attempt number `tries` (0-based) failed with err.

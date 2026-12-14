@@ -366,37 +366,15 @@ func TestNonceStoreFull(t *testing.T) {
 	}
 }
 
-// plainStore implements only NonceStore (no full-awareness).
-type plainStore struct{ seen map[string]bool }
-
-func (p *plainStore) Consume(k string, _ time.Duration, _ time.Time) bool {
-	if p.seen[k] {
-		return false
-	}
-	p.seen[k] = true
-	return true
-}
-
-func TestPlainNonceStore(t *testing.T) {
-	s := newServer(t, constHasher(0), &plainStore{seen: map[string]bool{}}, nil)
-	ch := mustChallenge(t, s, "x")
-	if r := redeem(s, "x", ch, t0); !r.Success {
-		t.Fatal(r)
-	}
-	if r := redeem(s, "x", ch, t0); r.Reason != ReasonAlreadyRedeemed {
-		t.Fatal(r)
-	}
-}
-
 // storeSpy records the key and ttl passed to the store.
 type storeSpy struct {
 	key string
 	ttl time.Duration
 }
 
-func (s *storeSpy) Consume(k string, ttl time.Duration, _ time.Time) bool {
+func (s *storeSpy) TryConsume(k string, ttl time.Duration, _ time.Time) (bool, bool) {
 	s.key, s.ttl = k, ttl
-	return true
+	return true, false
 }
 
 func TestReplayKeyAndTTL(t *testing.T) {
@@ -411,14 +389,30 @@ func TestReplayKeyAndTTL(t *testing.T) {
 	if spy.key != want {
 		t.Errorf("key = %q, want signature hex %q", spy.key, want)
 	}
-	if spy.ttl != 510*time.Second {
-		t.Errorf("ttl = %v, want exp-now = 510s", spy.ttl)
+	if spy.ttl != 510*time.Second+time.Millisecond {
+		t.Errorf("ttl = %v, want exp-now+1ms = 510.001s", spy.ttl)
 	}
-	// exp == now -> ttl clamps to 1ms.
+	// exp == now -> the record must still cover the expiry millisecond.
 	ch2 := mustChallenge(t, s, "x")
 	redeem(s, "x", ch2, time.UnixMilli(ch2.Expires))
 	if spy.ttl != time.Millisecond {
 		t.Errorf("ttl = %v, want 1ms", spy.ttl)
+	}
+}
+
+// A token is redeemable through the millisecond of its exp; a second redeem
+// at exactly exp must still be a replay.
+func TestReplayAtExactExpiry(t *testing.T) {
+	s := newServer(t, constHasher(0), nil, nil)
+	ch := mustChallenge(t, s, "x")
+	if r := redeem(s, "x", ch, time.UnixMilli(ch.Expires-1)); !r.Success {
+		t.Fatal(r)
+	}
+	if r := redeem(s, "x", ch, time.UnixMilli(ch.Expires)); r.Reason != ReasonAlreadyRedeemed {
+		t.Fatalf("redeem at exp: %+v", r)
+	}
+	if r := redeem(s, "x", ch, time.UnixMilli(ch.Expires+1)); r.Reason != ReasonExpired {
+		t.Fatalf("redeem after exp: %+v", r)
 	}
 }
 

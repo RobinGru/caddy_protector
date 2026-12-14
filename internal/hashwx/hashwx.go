@@ -19,15 +19,27 @@ import (
 )
 
 const (
-	wasmSHA256   = "b1a0dbb3ef444d3c7069e0a5e0a0273ffa4cf8fef62cbbe43761c02f7cd6aff5"
-	seedSize     = 32
-	interpreted  = 0 // HASHWX_INTERPRETED in capjs-core
-	errPrefix    = "hashwx: "
-	closedErrMsg = "pool closed"
+	upstreamCommit = "74b567a31276a4c5d7cb232a5b7639467f49f961"
+	wasmSHA256     = "b1a0dbb3ef444d3c7069e0a5e0a0273ffa4cf8fef62cbbe43761c02f7cd6aff5"
+	seedSize       = 32
+	interpreted    = 0 // HASHWX_INTERPRETED in capjs-core
+	errPrefix      = "hashwx: "
+	closedErrMsg   = "pool closed"
 )
 
 // ErrClosed is returned by Hash after Close.
 var ErrClosed = errors.New(errPrefix + closedErrMsg)
+
+// License returns the text served next to the WASM module to satisfy the
+// LGPL-3.0: a provenance header followed by the license text.
+func License() []byte {
+	header := "hashwx.wasm is an unmodified build of tevador/hashwx (LGPL-3.0).\n" +
+		"Upstream: https://github.com/tevador/hashwx\n" +
+		"Commit:   " + upstreamCommit + "\n" +
+		"Source and rebuild instructions: https://github.com/tevador/hashwx/tree/" + upstreamCommit + "\n" +
+		"\n----------------------------------------------------------------------\n\n"
+	return append([]byte(header), embedded.LICENSE...)
+}
 
 // WASM returns the embedded original hashwx.wasm bytes (served to browsers too).
 // The returned slice must not be modified.
@@ -55,6 +67,7 @@ type Pool struct {
 	rt        wazero.Runtime
 	free      chan *instance
 	size      int
+	mu        sync.RWMutex // read-held by Hash, write-held by Close
 	closeOnce sync.Once
 	closed    chan struct{}
 	closeErr  error
@@ -126,19 +139,34 @@ func newInstance(ctx context.Context, mod api.Module) (*instance, error) {
 }
 
 // Hash computes hashwx_exec(hashwx_make(seed), nonce). It blocks until an
-// instance is free or ctx is done.
+// instance is free or ctx is done. ctx only bounds that wait and is checked
+// before the call: wazero does not interrupt running WASM code on ctx
+// cancellation (one call is short and bounded). A closed pool yields
+// ErrClosed, otherwise a done ctx yields ctx.Err(); both are checked before
+// and after acquiring an instance, so the result does not depend on timing.
 func (p *Pool) Hash(ctx context.Context, seed [32]byte, nonce uint64) (uint64, error) {
+	// Close takes the write lock before closing the runtime, so it waits for
+	// every call that already holds an instance.
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+
+	if err := p.unavailable(ctx); err != nil {
+		return 0, err
+	}
 	var inst *instance
 	select {
 	case inst = <-p.free:
-	case <-ctx.Done():
-		return 0, ctx.Err()
 	case <-p.closed:
 		return 0, ErrClosed
+	case <-ctx.Done():
+		return 0, p.unavailable(ctx)
 	}
 	// The instance is always returned: seed and nonce are rewritten on every
-	// call, so a failed call (e.g. ctx cancellation) leaves no state behind.
+	// call, so an aborted call leaves no state behind.
 	defer func() { p.free <- inst }()
+	if err := p.unavailable(ctx); err != nil {
+		return 0, err
+	}
 
 	if !inst.mem.Write(inst.seedPtr, seed[:]) {
 		return 0, errors.New(errPrefix + "seed write out of range")
@@ -153,14 +181,27 @@ func (p *Pool) Hash(ctx context.Context, seed [32]byte, nonce uint64) (uint64, e
 	return res[0], nil
 }
 
+// unavailable returns ErrClosed if the pool is closed, else ctx.Err().
+func (p *Pool) unavailable(ctx context.Context) error {
+	select {
+	case <-p.closed:
+		return ErrClosed
+	default:
+	}
+	return ctx.Err()
+}
+
 // Size returns the number of instances in the pool.
 func (p *Pool) Size() int { return p.size }
 
-// Close releases all instances and the runtime. Hash calls in flight finish
-// first only if they already hold an instance; Close itself does not wait.
+// Close releases all instances and the runtime. Waiting Hash calls return
+// ErrClosed immediately; calls that already run an instance finish first
+// (each is short), then the runtime is closed. Close is idempotent.
 func (p *Pool) Close(ctx context.Context) error {
 	p.closeOnce.Do(func() {
 		close(p.closed)
+		p.mu.Lock()
+		defer p.mu.Unlock()
 		p.closeErr = p.rt.Close(ctx)
 	})
 	return p.closeErr

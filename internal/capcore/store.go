@@ -7,15 +7,10 @@ import (
 
 // NonceStore records redeemed challenge tokens for replay protection.
 type NonceStore interface {
-	// Consume returns true if key was not seen before and is now recorded
-	// until ttl elapses.
-	Consume(key string, ttl time.Duration, now time.Time) bool
-}
-
-// fullAwareStore is optionally implemented by stores that can tell "already
-// redeemed" apart from "store is full". Server prefers it when available so
-// the distinction is race-free.
-type fullAwareStore interface {
+	// TryConsume records key until ttl elapses. consumed is true if key was
+	// not seen before. full is true if key was new but could not be recorded
+	// because the store is at capacity (then consumed is false); a replay on a
+	// full store is reported as consumed=false, full=false.
 	TryConsume(key string, ttl time.Duration, now time.Time) (consumed, full bool)
 }
 
@@ -33,7 +28,7 @@ type memoryNonceStore struct {
 // NewMemoryNonceStore returns an in-memory NonceStore holding at most
 // maxEntries live keys (<= 0 selects 100000). Expired keys are evicted lazily
 // on lookup, by a full sweep at most every 30 seconds, and by a sweep when the
-// store is full. When it is still full after sweeping, Consume returns false
+// store is full. When it is still full after sweeping, TryConsume reports full
 // and Server reports Reason "nonce_store_full": failing closed is deliberate,
 // since accepting an unrecorded token would allow replay.
 func NewMemoryNonceStore(maxEntries int) NonceStore {
@@ -43,12 +38,7 @@ func NewMemoryNonceStore(maxEntries int) NonceStore {
 	return &memoryNonceStore{max: maxEntries, entries: make(map[string]time.Time)}
 }
 
-func (s *memoryNonceStore) Consume(key string, ttl time.Duration, now time.Time) bool {
-	ok, _ := s.TryConsume(key, ttl, now)
-	return ok
-}
-
-func (s *memoryNonceStore) TryConsume(key string, ttl time.Duration, now time.Time) (bool, bool) {
+func (s *memoryNonceStore) TryConsume(key string, ttl time.Duration, now time.Time) (consumed, full bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

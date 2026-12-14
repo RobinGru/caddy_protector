@@ -2,6 +2,7 @@
 // browser support and wires api + protocol handlers + flow + ui together.
 import { createApi } from "./api.js";
 import { run } from "./flow.js";
+import { createLoopGuard } from "./loopguard.js";
 import { protocols } from "./protocols.js";
 import { TEXTS, createUI } from "./ui.js";
 
@@ -29,6 +30,13 @@ function start() {
     return ui.fail(TEXTS.unsupported, false);
   }
 
+  if (navigator.cookieEnabled === false) return ui.fail(TEXTS.noCookies, false);
+
+  let storage = null;
+  try { storage = window.sessionStorage; } catch { /* guard disabled */ }
+  const guard = createLoopGuard(storage);
+  const here = location.pathname + location.search;
+
   const deps = {
     api: createApi(config.endpoint),
     handlers: protocols,
@@ -45,13 +53,20 @@ function start() {
   const go = async () => {
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const result = await run(deps, sleep, (err) => console.warn("challenge attempt failed:", err));
-    if (result.outcome === "success") location.replace(result.returnTo);
+    if (result.outcome === "success") {
+      guard.recordSuccess(result.returnTo);
+      location.replace(result.returnTo);
+    }
     else if (result.outcome === "reload") location.reload();
     else if (result.outcome === "denied") ui.fail(TEXTS.denied, false);
     else ui.fail(TEXTS.failed, true);
   };
-  ui.onRetryClick(go);
-  go();
+  ui.onRetryClick(() => {
+    guard.reset();
+    go();
+  });
+  if (guard.tripped(here)) ui.fail(TEXTS.failed, true);
+  else go();
 }
 
 start();

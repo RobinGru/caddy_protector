@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { run } from "../assets/flow.js";
-import { ChallengeError } from "../assets/retry.js";
+import { ChallengeError, errorForStatus } from "../assets/retry.js";
 
 const texts = { solving: "solving", redeeming: "redeeming", retrying: "retrying", waiting: "waiting" };
 
@@ -88,4 +88,55 @@ test("state_expired surfaces as reload outcome without retry", async () => {
   };
   assert.deepEqual(await run(deps, noSleep), { outcome: "reload" });
   assert.equal(calls, 1);
+});
+
+test("429 on redeem retries redeem with same token and solutions, no new challenge", async () => {
+  let challenges = 0;
+  const redeems = [];
+  const sleeps = [];
+  const deps = {
+    api: {
+      challenge: async () => { challenges++; return challenge("a"); },
+      redeem: async (t, s) => {
+        redeems.push({ t, s });
+        if (redeems.length === 1) throw errorForStatus(429, "3");
+        return "/ok";
+      },
+    },
+    handlers: { a: fakeHandler("a", []) }, env: {}, state: "S", ui: makeUI(), texts,
+  };
+  assert.deepEqual(await run(deps, async (ms) => sleeps.push(ms)), { outcome: "success", returnTo: "/ok" });
+  assert.equal(challenges, 1);
+  assert.equal(redeems.length, 2);
+  assert.deepEqual(redeems[1], redeems[0]);
+  assert.deepEqual(sleeps, [3000]);
+});
+
+test("429 on redeem counts towards the retry budget, then fails", async () => {
+  let challenges = 0;
+  let redeems = 0;
+  const deps = {
+    api: {
+      challenge: async () => { challenges++; return challenge("a"); },
+      redeem: async () => { redeems++; throw errorForStatus(429, "1"); },
+    },
+    handlers: { a: fakeHandler("a", []) }, env: {}, state: "S", ui: makeUI(), texts,
+  };
+  assert.deepEqual(await run(deps, noSleep), { outcome: "failed" });
+  assert.equal(challenges, 1);
+  assert.equal(redeems, 3);
+});
+
+test("503 on redeem is retried with a fresh challenge", async () => {
+  let challenges = 0;
+  let redeems = 0;
+  const deps = {
+    api: {
+      challenge: async () => { challenges++; return challenge("a"); },
+      redeem: async () => { if (redeems++ === 0) throw errorForStatus(503, "1"); return "/"; },
+    },
+    handlers: { a: fakeHandler("a", []) }, env: {}, state: "S", ui: makeUI(), texts,
+  };
+  assert.equal((await run(deps, noSleep)).outcome, "success");
+  assert.equal(challenges, 2);
 });

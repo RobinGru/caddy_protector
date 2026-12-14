@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"go.uber.org/zap"
@@ -54,7 +55,14 @@ type Config struct {
 	CookieMaxRequestsPerMinute int
 	CookieMaxIPs               int
 
-	// RedeemTimeout bounds one redeem (hashwx verification); default 5s.
+	// State optionally supplies the rate limiter and cookie budget, built by
+	// NewState with the same limits, so they can outlive this Gate (e.g.
+	// across config reloads). Nil creates private state.
+	State *State
+
+	// RedeemTimeout bounds one redeem; default 5s. It is checked before each
+	// hashwx verification and while waiting for a free instance; a single
+	// running verification is not interrupted.
 	RedeemTimeout time.Duration
 
 	Logger *zap.Logger
@@ -71,6 +79,7 @@ type Gate struct {
 	returnStateKey []byte
 	cookieKey      []byte
 	redeemTimeout  time.Duration
+	lastOverflow   atomic.Int64 // unix nanoseconds of the last overflow warning
 	logger         *zap.Logger
 	nowFn          func() time.Time
 	random         io.Reader
@@ -78,6 +87,21 @@ type Gate struct {
 	limiter *rateLimiter
 	budget  *cookieBudget
 	assets  map[string]asset
+}
+
+// State holds the in-memory per-client state of a Gate: the challenge rate
+// limiter and the per-cookie budget.
+type State struct {
+	limiter *rateLimiter
+	budget  *cookieBudget
+}
+
+// NewState creates state for the given limits (see Config).
+func NewState(challengeRateLimit, cookieMaxRequestsPerMinute, cookieMaxIPs int) *State {
+	return &State{
+		limiter: newRateLimiter(challengeRateLimit),
+		budget:  newCookieBudget(cookieMaxRequestsPerMinute, cookieMaxIPs),
+	}
 }
 
 // New validates cfg and returns a Gate.
@@ -105,9 +129,12 @@ func New(cfg Config) (*Gate, error) {
 		logger:         cfg.Logger,
 		nowFn:          cfg.Now,
 		random:         cfg.Random,
-		limiter:        newRateLimiter(cfg.ChallengeRateLimit),
-		budget:         newCookieBudget(cfg.CookieMaxRequestsPerMinute, cfg.CookieMaxIPs),
 	}
+	state := cfg.State
+	if state == nil {
+		state = NewState(cfg.ChallengeRateLimit, cfg.CookieMaxRequestsPerMinute, cfg.CookieMaxIPs)
+	}
+	g.limiter, g.budget = state.limiter, state.budget
 	if g.redeemTimeout <= 0 {
 		g.redeemTimeout = 5 * time.Second
 	}
@@ -126,6 +153,17 @@ func New(cfg Config) (*Gate, error) {
 	}
 	g.assets = assets
 	return g, nil
+}
+
+// warnOverflow logs that the rate-limit table is full, at most once a minute.
+func (g *Gate) warnOverflow(now time.Time) {
+	last := g.lastOverflow.Load()
+	if last != 0 && now.UnixNano()-last < int64(time.Minute) {
+		return
+	}
+	if g.lastOverflow.CompareAndSwap(last, now.UnixNano()) {
+		g.logger.Warn("Rate-Limit-Tabelle voll: neue Clients teilen sich einen Überlauf-Bucket")
+	}
 }
 
 func (g *Gate) now() time.Time { return g.nowFn() }
@@ -164,7 +202,12 @@ func (g *Gate) serveAPI(w http.ResponseWriter, r *http.Request, clientIP string,
 		http.Error(w, "Medientyp wird nicht unterstützt", http.StatusUnsupportedMediaType)
 		return
 	}
-	if allowed, retryAfter := g.limiter.allow(addr, g.now()); !allowed {
+	now := g.now()
+	allowed, retryAfter, overflowed := g.limiter.allow(addr, now)
+	if overflowed {
+		g.warnOverflow(now)
+	}
+	if !allowed {
 		g.logger.Info("Challenge-Endpunkt lokal begrenzt",
 			zap.String("client_ip", truncateIP(clientIP)), zap.Duration("retry_after", retryAfter))
 		w.Header().Set("Retry-After", fmt.Sprint(retryAfterSeconds(retryAfter)))

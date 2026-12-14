@@ -138,11 +138,49 @@ func TestHashAfterClose(t *testing.T) {
 	if err := p.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	// Drain so only the closed signal remains.
-	<-p.free
+	// The pool is not drained: closed must win over a free instance.
 	if _, err := p.Hash(context.Background(), [32]byte{}, 0); !errors.Is(err, ErrClosed) {
 		t.Fatalf("err = %v, want ErrClosed", err)
 	}
+}
+
+func TestHashChecksContextBeforeStarting(t *testing.T) {
+	p := newTestPool(t, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := p.Hash(ctx, [32]byte{}, 0); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want Canceled", err)
+	}
+	// Closed wins over a canceled context.
+	_ = p.Close(context.Background())
+	if _, err := p.Hash(ctx, [32]byte{}, 0); !errors.Is(err, ErrClosed) {
+		t.Fatalf("err = %v, want ErrClosed", err)
+	}
+}
+
+func TestCloseWhileHashing(t *testing.T) {
+	p, err := NewPool(context.Background(), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for i := range 50 {
+				if _, err := p.Hash(context.Background(), [32]byte{}, uint64(i)); err != nil {
+					if !errors.Is(err, ErrClosed) {
+						t.Errorf("err = %v, want nil or ErrClosed", err)
+					}
+					return
+				}
+			}
+		})
+	}
+	time.Sleep(5 * time.Millisecond)
+	if err := p.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
 }
 
 func TestPoolSize(t *testing.T) {

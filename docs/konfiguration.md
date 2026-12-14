@@ -7,9 +7,9 @@ Für Installation und ein vollständiges Caddyfile siehe [Schnellstart](../READM
 | Direktive | Bedeutung | Vorgabe |
 | --- | --- | --- |
 | `secret` | Geheimnis mit mindestens 32 Bytes ohne führende oder nachgestellte Leerzeichen. Daraus leitet das Modul getrennte Schlüssel für Challenge-Token, Cookie und Rückkehrzustand ab. | erforderlich |
-| `endpoint_prefix` | Reservierter Pfadpräfix für die Endpunkte des Moduls. Beginnt und endet mit `/`. | `/__caddy_protector/` |
+| `endpoint_prefix` | Reservierter Pfadpräfix für die Endpunkte des Moduls. Kanonischer lokaler Pfad, der mit `/` beginnt und endet, nicht nur `/`; ohne `//`, `.`- oder `..`-Segmente, `\`, `?`, `#`, `%` und Steuer- oder Leerzeichen. | `/__caddy_protector/` |
 | `difficulty` | Gesamtschwierigkeit der Proof-of-Work-Aufgabe, aufgeteilt auf 4 Teilaufgaben. Bereich 1 bis 1000000000. | `400000` |
-| `challenge_rate_limit` | Anfragen pro Client-IP und Minute für Challenge und Redeem zusammen. Mindestens 1. | `30` |
+| `challenge_rate_limit` | Anfragen pro Client-IP (IPv6 je /64) und Minute für Challenge und Redeem zusammen. Mindestens 1. | `30` |
 | `allow_for` | Gültigkeit des Freigabe-Cookies in Minuten. | `1800` |
 | `cookie_max_requests_per_minute` | Anfragen pro Cookie und Minute. Mindestens 1. | `600` |
 | `cookie_max_ips` | Verschiedene Client-IPs pro Cookie. Mindestens 1. | `8` |
@@ -20,11 +20,11 @@ Für Installation und ein vollständiges Caddyfile siehe [Schnellstart](../READM
 | `cookie_http_only` | Setzt das `HttpOnly`-Attribut. | `true` |
 | `cookie_same_site` | `Lax`, `Strict` oder `None`. | `Lax` |
 
-Im Caddyfile sind Zeitwerte positive ganze Minuten, etwa `120` oder `120m`. `endpoint_prefix` und `cookie_path` beginnen mit `/`. Erzeuge das Geheimnis zufällig, etwa mit `openssl rand -hex 32`, und verwende es nicht für `bypass_api_key`.
+Im Caddyfile sind Zeitwerte positive ganze Minuten, etwa `120` oder `120m`. `cookie_path` beginnt mit `/`. Bei Zahlenwerten steht `0` oder eine fehlende Angabe für die Vorgabe; negative Werte werden abgelehnt. Erzeuge das Geheimnis zufällig, etwa mit `openssl rand -hex 32`, und verwende es nicht für `bypass_api_key`. `secret` und `bypass_api_key` dürfen Platzhalter wie `{$VAR}` (beim Laden des Caddyfiles) oder `{env.VAR}` (beim Start) enthalten; bleibt nach dem Ersetzen ein Platzhalter übrig, startet das Modul nicht.
 
 Betreibe den Dienst in der Produktion über HTTPS und lasse `cookie_secure` und `cookie_http_only` aktiviert. Ein gültiges Freigabe-Cookie ermöglicht bis zum Ablauf den Zugriff durch diese Middleware; die Autorisierung des Zieldienstes gilt weiterhin. Wenn du `secret` änderst, werden vorhandene Freigabe-Cookies, Challenges und Rückkehrzustände ungültig.
 
-Das Cookie ist an den User-Agent gebunden. Pro Cookie gelten die Budgets `cookie_max_requests_per_minute` (festes Minutenfenster) und `cookie_max_ips` (IPv6 je /64 gezählt). Gezählt werden nur Anfragen, die über das Cookie freigegeben werden. Wird ein Budget überschritten oder weicht der User-Agent ab, gilt das Cookie als fehlend und die Prüfseite wird erneut ausgeliefert (Protokoll auf Info-Ebene). Die Budgets liegen im Speicher und sind auf 100 000 Cookies begrenzt; ist der Speicher voll, werden neue Cookies nicht verfolgt und die Anfrage wird geprüft.
+Das Cookie ist an den Host (ohne Port) und den User-Agent gebunden; es gilt auch bei gleichem `secret` nicht auf anderen Hosts. Pro Cookie gelten die Budgets `cookie_max_requests_per_minute` (festes Minutenfenster) und `cookie_max_ips` (IPv6 je /64 gezählt). Gezählt werden nur Anfragen, die über das Cookie freigegeben werden. Wird ein Budget überschritten oder weicht der User-Agent ab, gilt das Cookie als fehlend und die Prüfseite wird erneut ausgeliefert (Protokoll auf Info-Ebene). Die Budgets liegen im Speicher und sind auf 100 000 Cookies begrenzt; ist der Speicher voll, werden neue Cookies nicht verfolgt und die Anfrage wird geprüft.
 
 ## Anfrageregeln, IP- und Länderlisten
 
@@ -63,8 +63,9 @@ Unter `endpoint_prefix` (`{prefix}`) stellt das Modul bereit:
 | `POST {prefix}challenge` | Liefert eine Challenge im Cap-Format 2. Der Scope ist der Host der Anfrage. |
 | `POST {prefix}redeem` | Prüft die Lösung (JSON, höchstens 64 KiB) und setzt das Cookie. |
 | `GET`/`HEAD {prefix}widget.js`, weitere Widget-Module und -Stile, `{prefix}hashwx.wasm` | Statische Widget-Assets mit `ETag`. Mit passendem `?v=<Inhaltshash>` ein Jahr `immutable`, sonst `no-cache`. |
+| `GET`/`HEAD {prefix}hashwx.LICENSE.txt` | Lizenzhinweis (LGPL-3.0) und Quellverweis für `hashwx.wasm`. |
 
-`challenge` und `redeem` verlangen `Content-Type: application/json` (sonst `415`) und teilen sich das Ratenlimit `challenge_rate_limit` (Token-Bucket pro IP). Antworten von `redeem` haben die Form `{"success":false,"reason":"…","retry":true}`:
+`challenge` und `redeem` verlangen `Content-Type: application/json` (sonst `415`) und teilen sich das Ratenlimit `challenge_rate_limit` (Token-Bucket pro IP, IPv6 je /64). Die Tabelle umfasst höchstens 10 000 Clients; ist sie voll, teilen sich neue Clients einen gemeinsamen Bucket mit dem zehnfachen Limit, und das Modul protokolliert höchstens einmal pro Minute eine Warnung. Antworten von `redeem` haben die Form `{"success":false,"reason":"…","retry":true}`:
 
 | Status | Gründe | Verhalten des Widgets |
 | --- | --- | --- |
@@ -74,14 +75,18 @@ Unter `endpoint_prefix` (`{prefix}`) stellt das Modul bereit:
 | `409`, `410` | `already_redeemed`, `expired` (`retry: true`) | höchstens 2 neue Versuche mit neuer Challenge |
 | `410` | `state_expired` (Prüfseite zu lange geöffnet) | lädt die Seite neu |
 | `413` | Body über 64 KiB | Fehler |
-| `429` | `rate_limited` mit `Retry-After` | wartet und wiederholt (zählt zu den 2 Versuchen) |
-| `503` | `nonce_store_full`, `internal_error`, Prüfung länger als 5 s; `Retry-After: 5` | wartet und wiederholt (zählt zu den 2 Versuchen) |
+| `429` | `rate_limited` mit `Retry-After` | wartet (höchstens 30 s) und löst dieselbe Lösung erneut ein (zählt zu den 2 Versuchen) |
+| `503` | `nonce_store_full`, `internal_error`, Wartezeit auf das WASM-Modul länger als 5 s; `Retry-After: 5` | wartet (höchstens 30 s) und versucht es mit neuer Challenge erneut (zählt zu den 2 Versuchen) |
+
+Führen innerhalb von 2 Minuten zwei erfolgreiche Einlösungen für dasselbe Ziel wieder zur Prüfseite, etwa weil der Browser das Cookie verwirft, `cookie_path` das Ziel nicht abdeckt oder ein Budget überschritten ist, startet das Widget nicht erneut automatisch und zeigt einen Fehler mit „Erneut versuchen“.
 
 Erfolge werden auf Debug-, Ablehnungen und Ratenlimits auf Info-, technische Fehler auf Error-Ebene protokolliert, mit gekürzter Client-IP (IPv4 /24, IPv6 /48) und ohne Token.
 
-## Mehrere Instanzen
+## Reload und mehrere Instanzen
 
-Replay-Schutz, Ratenlimits und Cookie-Budgets liegen im Speicher jeder Instanz und werden nicht geteilt. Alle Instanzen hinter einem Lastverteiler benötigen dasselbe `secret`, damit Cookies und Challenges überall gültig sind.
+Innerhalb eines Caddy-Prozesses bleibt der Zustand über Konfigurations-Reloads erhalten und wird zwischen Handlern geteilt: Der Replay-Schutz gilt für alle Handler mit demselben `secret`, Ratenlimit und Cookie-Budgets für alle Handler mit gleichem `secret`, `endpoint_prefix` und gleichen Limits. Ändern sich diese Werte, beginnen Ratenlimit und Budgets neu. Das WASM-Modul wird einmal pro Prozess geladen.
+
+Mehrere Caddy-Prozesse hinter einem Lastverteiler teilen diesen Zustand nicht. Sie benötigen dasselbe `secret`, damit Cookies und Challenges überall gültig sind.
 
 ## Backend-Schlüssel
 
@@ -91,7 +96,7 @@ Nur für vertrauenswürdige Serveranwendungen: Die Direktive und das gleichnamig
 bypass_api_key {$CADDY_PROTECTOR_API_KEY}
 ```
 
-Der Schlüssel wird ausschließlich als einzelner `X-API-Key`-Header über HTTPS akzeptiert. Ein gültiger Schlüssel überspringt für diese Anfrage die Anfrageregeln, die Länder- und IP-Prüfung sowie die Prüfung, setzt aber kein Cookie. Die Endpunkte unter `endpoint_prefix` bleiben reserviert. Fehlende, falsche oder mehrfache Header führen zur normalen Prüfung.
+Der Schlüssel wird ausschließlich als einzelner `X-API-Key`-Header akzeptiert. Das Modul prüft das Transportprotokoll nicht; sende den Header nur über HTTPS. Ein gültiger Schlüssel überspringt für diese Anfrage die Anfrageregeln, die Länder- und IP-Prüfung sowie die Prüfung, setzt aber kein Cookie. Die Endpunkte unter `endpoint_prefix` bleiben reserviert. Fehlende, falsche oder mehrfache Header führen zur normalen Prüfung.
 
 Der Header wird unverändert an den Zieldienst weitergereicht. Entferne oder maskiere ihn in Zugriffsprotokollen von Caddy, vorgeschalteten Proxys und dem Zieldienst. Halte den Schlüssel serverseitig und verlasse dich weiterhin auf die Authentifizierung und Autorisierung des Zieldienstes. Zum Widerruf ändere den Schlüssel und lade Caddy neu.
 
@@ -102,7 +107,7 @@ Der Header wird unverändert an den Zieldienst weitergereicht. Entferne oder mas
 | `template` | Pfad zu einer eigenen HTML-Vorlage. | eingebautes Template |
 | `disable_csp_header` | Unterdrückt die vom Modul gesetzte Content Security Policy (CSP). Nur verwenden, wenn eine eigene passende CSP gesetzt wird. | deaktiviert |
 
-Die eingebaute Prüfseite startet automatisch und zeigt Fortschritt ohne Checkbox. Sie benötigt JavaScript, WebAssembly und Module-Worker; ohne diese zeigt sie eine deutsche Fehlermeldung, einen Fallback gibt es nicht. Alle Skripte, Stile und das WASM-Modul liefert das Modul selbst unter `endpoint_prefix` aus; externe Quellen werden nicht geladen.
+Die eingebaute Prüfseite startet automatisch und zeigt Fortschritt ohne Checkbox. Sie benötigt JavaScript, WebAssembly, Module-Worker und Cookies; ohne diese zeigt sie eine deutsche Fehlermeldung, einen Fallback gibt es nicht. Alle Skripte, Stile und das WASM-Modul liefert das Modul selbst unter `endpoint_prefix` aus; externe Quellen werden nicht geladen.
 
 Die Standard-CSP nutzt pro Antwort einen einmaligen Wert (Nonce): `default-src 'none'; script-src 'nonce-X' 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'nonce-X' 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; object-src 'none'`. Prüfseite und Redeem-Antwort erhalten `Cache-Control: no-store`.
 

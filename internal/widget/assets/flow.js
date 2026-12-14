@@ -4,7 +4,9 @@
 import { ChallengeError, decideRetry } from "./retry.js";
 
 // ui: {status(text), progress(fraction), reset()}; texts: German strings.
-export async function attempt({ api, handlers, env, state, ui, texts }) {
+// ctl: {tries, sleep} shared with run(); a rate-limited redeem (429) is retried
+// with the same token and solutions and counts towards the retry budget.
+export async function attempt({ api, handlers, env, state, ui, texts }, ctl) {
   ui.status(texts.solving);
   const challenge = await api.challenge();
 
@@ -42,18 +44,30 @@ export async function attempt({ api, handlers, env, state, ui, texts }) {
 
   ui.progress(1);
   ui.status(texts.redeeming);
-  return api.redeem(challenge.token, solutions, state);
+  for (;;) {
+    try {
+      return await api.redeem(challenge.token, solutions, state);
+    } catch (err) {
+      const d = err && err.status === 429 ? decideRetry(err, ctl.tries) : null;
+      if (!d || d.action !== "retry") throw err;
+      ctl.tries++;
+      ui.status(texts.waiting);
+      await ctl.sleep(d.delayMs);
+      ui.status(texts.redeeming);
+    }
+  }
 }
 
 // Resolves to {outcome: "success", returnTo} | "denied" | "reload" | "failed".
 export async function run(deps, sleep, log = () => {}) {
-  for (let tries = 0; ; tries++) {
+  const ctl = { tries: 0, sleep };
+  for (;;) {
     deps.ui.reset();
     try {
-      return { outcome: "success", returnTo: await attempt(deps) };
+      return { outcome: "success", returnTo: await attempt(deps, ctl) };
     } catch (err) {
       log(err);
-      const d = decideRetry(err, tries);
+      const d = decideRetry(err, ctl.tries++);
       if (d.action === "denied" || d.action === "reload") return { outcome: d.action };
       if (d.action === "fail") return { outcome: "failed" };
       deps.ui.status(d.rateLimited ? deps.texts.waiting : deps.texts.retrying);

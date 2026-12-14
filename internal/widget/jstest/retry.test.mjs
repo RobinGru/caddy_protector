@@ -41,6 +41,18 @@ test("429 honours Retry-After (capped) and defaults to 2s", () => {
   assert.equal(decideRetry(errorForStatus(429, "1"), 2).action, "fail");
 });
 
+test("503 honours Retry-After (capped), defaults to 1s, not flagged rate limited without header", () => {
+  assert.deepEqual(decideRetry(errorForStatus(503, "4"), 0), { action: "retry", delayMs: 4000, rateLimited: true });
+  assert.equal(decideRetry(errorForStatus(503, "9999"), 0).delayMs, MAX_RETRY_AFTER_S * 1000);
+  assert.deepEqual(decideRetry(errorForStatus(503, null), 0), { action: "retry", delayMs: 1000, rateLimited: false });
+  assert.equal(decideRetry(errorForStatus(503, "1"), 2).action, "fail");
+});
+
+test("errors carry the HTTP status", () => {
+  assert.equal(errorForStatus(429, "1").status, 429);
+  assert.equal(errorForStatus(500).status, 500);
+});
+
 test("fatal errors are not retried; unknown errors count as retryable", () => {
   assert.equal(decideRetry(new ChallengeError("fatal", "x"), 0).action, "fail");
   assert.equal(decideRetry(new Error("boom"), 0).action, "retry");

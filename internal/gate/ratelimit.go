@@ -6,26 +6,35 @@ import (
 	"time"
 )
 
-// maxRateLimitEntries bounds the per-IP state; further new identities are
-// rejected (fail closed) until old entries expire.
-const maxRateLimitEntries = 10000
+const (
+	// maxRateLimitEntries bounds the per-client state. Clients that find the
+	// table full are served from one shared overflow bucket instead of being
+	// rejected, so a flood of fresh addresses cannot lock out new clients.
+	maxRateLimitEntries = 10000
+	// overflowFactor scales the overflow bucket: burst and refill rate are
+	// overflowFactor times those of a single client.
+	overflowFactor      = 10
+	rateLimitSweepEvery = time.Second
+)
 
 type rateLimitEntry struct {
 	tokens     int
 	lastRefill time.Time
 }
 
-// rateLimiter is a per-IP token bucket: burst tokens, one refilled every
-// refill interval.
+// rateLimiter is a token bucket per client (IPv4 address or IPv6 /64): burst
+// tokens, one refilled every refill interval.
 type rateLimiter struct {
 	burst  int
 	refill time.Duration
 
-	mu      sync.Mutex
-	entries map[netip.Addr]rateLimitEntry
+	mu        sync.Mutex
+	entries   map[netip.Addr]rateLimitEntry
+	overflow  rateLimitEntry
+	nextSweep time.Time
 }
 
-// newRateLimiter allows perMinute attempts per IP per minute (also the burst).
+// newRateLimiter allows perMinute attempts per client per minute (also the burst).
 func newRateLimiter(perMinute int) *rateLimiter {
 	return &rateLimiter{
 		burst:   perMinute,
@@ -35,37 +44,65 @@ func newRateLimiter(perMinute int) *rateLimiter {
 }
 
 // allow consumes one token for addr. When it returns false, retryAfter is the
-// time until a token is available.
-func (l *rateLimiter) allow(addr netip.Addr, now time.Time) (allowed bool, retryAfter time.Duration) {
+// time until a token is available. overflowed reports that the client was
+// untracked because the table is full and used the shared overflow bucket.
+func (l *rateLimiter) allow(addr netip.Addr, now time.Time) (allowed bool, retryAfter time.Duration, overflowed bool) {
+	key := budgetAddr(addr)
+
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	if !now.Before(l.nextSweep) {
+		l.sweep(now)
+		l.nextSweep = now.Add(rateLimitSweepEvery)
+	}
+
+	entry, exists := l.entries[key]
+	if !exists && len(l.entries) >= maxRateLimitEntries {
+		allowed, retryAfter = l.takeOverflow(now)
+		return allowed, retryAfter, true
+	}
+	if !exists {
+		entry = rateLimitEntry{tokens: l.burst, lastRefill: now}
+	}
+	allowed, retryAfter = take(&entry, l.burst, l.refill, now)
+	l.entries[key] = entry
+	return allowed, retryAfter, false
+}
+
+func (l *rateLimiter) takeOverflow(now time.Time) (bool, time.Duration) {
+	burst := l.burst * overflowFactor
+	refill := l.refill / overflowFactor
+	if refill <= 0 {
+		refill = time.Nanosecond
+	}
+	if l.overflow.lastRefill.IsZero() {
+		l.overflow = rateLimitEntry{tokens: burst, lastRefill: now}
+	}
+	return take(&l.overflow, burst, refill, now)
+}
+
+// sweep evicts entries that have been idle long enough to be full again.
+func (l *rateLimiter) sweep(now time.Time) {
 	lifetime := time.Duration(l.burst) * l.refill
 	for a, e := range l.entries {
 		if now.Sub(e.lastRefill) >= lifetime {
 			delete(l.entries, a)
 		}
 	}
+}
 
-	entry, exists := l.entries[addr]
-	if !exists {
-		if len(l.entries) >= maxRateLimitEntries {
-			return false, l.refill
-		}
-		entry = rateLimitEntry{tokens: l.burst, lastRefill: now}
+// take refills e and consumes one token.
+func take(e *rateLimitEntry, burst int, refill time.Duration, now time.Time) (bool, time.Duration) {
+	if elapsed := now.Sub(e.lastRefill); elapsed >= refill {
+		refills := int(elapsed / refill)
+		e.tokens = min(burst, e.tokens+refills)
+		e.lastRefill = e.lastRefill.Add(time.Duration(refills) * refill)
 	}
-
-	if elapsed := now.Sub(entry.lastRefill); elapsed >= l.refill {
-		refills := int(elapsed / l.refill)
-		entry.tokens = min(l.burst, entry.tokens+refills)
-		entry.lastRefill = entry.lastRefill.Add(time.Duration(refills) * l.refill)
+	if e.tokens == 0 {
+		return false, e.lastRefill.Add(refill).Sub(now)
 	}
-	if entry.tokens == 0 {
-		return false, entry.lastRefill.Add(l.refill).Sub(now)
-	}
-
-	entry.tokens--
-	l.entries[addr] = entry
+	e.tokens--
 	return true, 0
 }
 

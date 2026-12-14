@@ -11,7 +11,7 @@ Der Browser benötigt JavaScript, WebAssembly und Module-Worker; einen Fallback 
 
 ## Installation
 
-Baue Caddy für den Produktivbetrieb mit einer exakten, veröffentlichten Modulversion. Der Modulpfad enthält seit Version 2 das Suffix `/v2`. Mit Go 1.27.4 und Caddy 2.11.9 wurde diese Version geprüft:
+Baue Caddy für den Produktivbetrieb mit einer exakten, veröffentlichten Modulversion. Der Modulpfad enthält seit Version 2 das Suffix `/v2`. Mit Go 1.27.5 und Caddy 2.11.9 wurde diese Version geprüft:
 
 ```sh
 xcaddy build v2.11.9 --with github.com/RobinGru/caddy_protector/v2@v2.0.0
@@ -55,3 +55,5 @@ example.com {
 ## Drittkomponenten
 
 Das Projekt steht unter der [Apache-2.0-Lizenz](LICENSE). Herkunft und Lizenzen der Drittkomponenten (Cap-Algorithmus-Port, `hashwx.wasm`) stehen in [NOTICE](NOTICE). Das unveränderte `hashwx.wasm` steht unter LGPL-3.0; Austausch und Neubau beschreibt [third_party/hashwx/README.md](third_party/hashwx/README.md).
+
+**LGPL-Hinweis für Binärweitergabe:** Wer ein Caddy-Binary mit diesem Modul weitergibt, gibt auch `hashwx.wasm` (LGPL-3.0) weiter. Das Modul liefert den Lizenztext unter `{endpoint_prefix}hashwx.LICENSE.txt` aus; Quellcode und Austausch stehen in [third_party/hashwx/README.md](third_party/hashwx/README.md).

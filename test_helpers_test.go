@@ -99,6 +99,7 @@ func newTestProtector(t *testing.T) *CaddyProtector {
 	if err := bb.buildGate(zeroHasher{}); err != nil {
 		t.Fatalf("buildGate() error = %v", err)
 	}
+	t.Cleanup(func() { _ = bb.Cleanup() }) // releases the shared state between tests
 	bb.allowlist.Store(&ipAllowlist{exactIPs: make(map[netip.Addr]struct{})})
 	bb.blacklist.Store(&ipAllowlist{exactIPs: make(map[netip.Addr]struct{})})
 	return bb

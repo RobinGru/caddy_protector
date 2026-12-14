@@ -24,7 +24,7 @@ go test -tags=integration -run '^TestCaddyIntegration' -count=1 ./...    # Caddy
 xcaddy build v2.11.9 --with github.com/RobinGru/caddy_protector/v2=.      # Caddy mit lokalem Modul
 ```
 
-`scripts/run-govulncheck.sh` verwendet selbst die zu `go.mod` passende Toolchain und `$(go env GOPATH)/bin`. Die Caddy-Version entspricht `integrationCaddyVersion` in `integration_helpers_test.go`.
+`scripts/run-govulncheck.sh` verwendet selbst die zu `go.mod` passende Toolchain; `govulncheck` und `jq` müssen im `PATH` liegen. Die Caddy-Version entspricht `integrationCaddyVersion` in `integration_helpers_test.go`.
 
 ## Befristete Ausnahmen der Sicherheitsprüfung
 
