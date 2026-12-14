@@ -1,11 +1,6 @@
 /caddy
+node_modules/
 /Caddyfile
-/custom_challenge_template.html
-/.reflex.conf
-/.gocache
-/.gomodcache
-/.gopath
-/tools/challenge-src/node_modules
 /.idea
 /.vscode
 /.DS_Store
@@ -27,12 +22,8 @@ pnpm-debug.log*
 /*.dll
 /*.so
 /*.dylib
-coverage.out
 coverage.txt
 coverage/
 .nyc_output/
 dist/
 tmp/
-!tools/challenge-src/dist/
-!tools/challenge-src/dist/challenge.bundle.js
-/tools/capvectors/node_modules

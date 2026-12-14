@@ -2,13 +2,13 @@ package capcore
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"os"
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/RobinGru/caddy_protector/v2/internal/tablehash"
 )
 
 // Vectors produced by the original capjs-core 0.1.25 (tools/capvectors/gen.mjs).
@@ -82,22 +82,9 @@ func loadVectors(tb testing.TB) vectorFile {
 	return v
 }
 
-// tableHasher answers hashwx hashes recorded from the original JS
-// implementation; an unknown (seed, nonce) pair fails the call loudly.
-type tableHasher map[string]uint64
-
-func (h tableHasher) Hash(_ context.Context, seed [32]byte, nonce uint64) (uint64, error) {
-	k := hex.EncodeToString(seed[:]) + ":" + strconv.FormatUint(nonce, 10)
-	v, ok := h[k]
-	if !ok {
-		return 0, fmt.Errorf("no vector hash for %s", k)
-	}
-	return v, nil
-}
-
-func newTableHasher(tb testing.TB, v vectorFile) tableHasher {
+func newTableHasher(tb testing.TB, v vectorFile) tablehash.Hasher {
 	tb.Helper()
-	h := tableHasher{}
+	h := tablehash.Hasher{}
 	for _, e := range v.Hashes {
 		hash, err := strconv.ParseUint(e.Hash, 10, 64)
 		if err != nil {
@@ -162,7 +149,7 @@ func TestVectorsGCM(t *testing.T) {
 func TestVectorsMint(t *testing.T) {
 	v := loadVectors(t)
 	for _, m := range v.Mint {
-		s, err := New(Config{Secret: []byte(v.Secret), Difficulty: m.Difficulty, Count: m.Count, NoncesPerHash: m.NoncesPerHash}, tableHasher{}, NewMemoryNonceStore(10))
+		s, err := New(Config{Secret: []byte(v.Secret), Difficulty: m.Difficulty, Count: m.Count, NoncesPerHash: m.NoncesPerHash}, tablehash.Hasher{}, NewMemoryNonceStore(10))
 		if err != nil {
 			t.Fatalf("%+v: %v", m, err)
 		}
@@ -189,7 +176,7 @@ func TestVectorsMint(t *testing.T) {
 		if m.Difficulty == 0 || m.Count == 0 || m.NoncesPerHash == 0 {
 			continue
 		}
-		if _, err := New(Config{Secret: []byte(v.Secret), Difficulty: m.Difficulty, Count: m.Count, NoncesPerHash: m.NoncesPerHash}, tableHasher{}, NewMemoryNonceStore(10)); err == nil {
+		if _, err := New(Config{Secret: []byte(v.Secret), Difficulty: m.Difficulty, Count: m.Count, NoncesPerHash: m.NoncesPerHash}, tablehash.Hasher{}, NewMemoryNonceStore(10)); err == nil {
 			t.Errorf("%+v: New accepted invalid config", m)
 		}
 	}

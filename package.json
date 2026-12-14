@@ -1,0 +1,10 @@
+{
+  "name": "caddy-protector-dev",
+  "private": true,
+  "description": "Dev/CI-only Node tooling (test vectors, widget tests, browser tests); the Go runtime never executes Node",
+  "workspaces": [
+    "tools/capvectors",
+    "internal/widget/jstest",
+    "e2e"
+  ]
+}

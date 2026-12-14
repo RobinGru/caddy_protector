@@ -1,17 +1,13 @@
 // Shared helpers for the capcore cross-implementation vectors.
 // Dev tooling only: the Go runtime never executes Node.
 import crypto from "node:crypto";
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
-
-const require = createRequire(import.meta.url);
-const coreDir = require.resolve("capjs-core").replace(/index\.js$/, "");
+import { importCore } from "./capjs.mjs";
 
 // The package exports map hides hashwx.js, so import it by file URL. It is the
 // same module instance index.js uses.
 export const core = await import("capjs-core");
-export const hashwx = await import(pathToFileURL(coreDir + "hashwx.js").href);
-export const cryptoJs = await import(pathToFileURL(coreDir + "crypto.js").href);
+export const hashwx = await importCore("hashwx.js");
+export const cryptoJs = await importCore("crypto.js");
 
 const U64_MAX = (1n << 64n) - 1n;
 

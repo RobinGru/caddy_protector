@@ -13,11 +13,7 @@ type gateOptions struct {
 	// noInstrumentation turns the browser script off: flow tests solve hashwx
 	// in Go and cannot run it.
 	noInstrumentation bool
-	now               func() time.Time
 }
-
-// testGateOptions is set by tests only (not safe for parallel tests).
-var testGateOptions gateOptions
 
 // startGate acquires the process-wide hashwx pool and builds the Cap core and
 // the HTTP gate on top of it.
@@ -26,7 +22,7 @@ func (bb *CaddyProtector) startGate() error {
 	if err != nil {
 		return err
 	}
-	return bb.buildGate(pool, testGateOptions)
+	return bb.buildGate(pool, bb.gateOpts)
 }
 
 func (bb *CaddyProtector) buildGate(hasher capcore.Hasher, opts gateOptions) error {
@@ -90,7 +86,6 @@ func (bb *CaddyProtector) buildGate(hasher capcore.Hasher, opts gateOptions) err
 		CookieMaxIPs:               bb.CookieMaxIPs,
 		State:                      state,
 		Logger:                     bb.logger,
-		Now:                        opts.now,
 	})
 	if err != nil {
 		return err

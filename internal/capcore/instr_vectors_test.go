@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/RobinGru/caddy_protector/v2/internal/tablehash"
 )
 
 // TestGoMintedInstrumentationForNode mints instrumentation challenges (block
@@ -121,7 +123,7 @@ func TestInstrBrowserFixtures(t *testing.T) {
 		t.Fatalf("only %d fixtures", len(file.Fixtures))
 	}
 	for _, fx := range file.Fixtures {
-		hasher := tableHasher{}
+		hasher := tablehash.Hasher{}
 		for _, h := range fx.Hashes {
 			v, err := strconv.ParseUint(h.Hash, 10, 64)
 			if err != nil {

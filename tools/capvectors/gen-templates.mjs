@@ -12,15 +12,12 @@
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
+import { coreDir, importCore, packageJsonPath } from "./capjs.mjs";
 import * as acorn from "acorn";
 
-const require = createRequire(import.meta.url);
-const pkgJson = JSON.parse(readFileSync(require.resolve("capjs-core").replace(/src\/index\.js$/, "package.json"), "utf8"));
-const coreDir = require.resolve("capjs-core").replace(/index\.js$/, "");
+const pkgJson = JSON.parse(readFileSync(packageJsonPath, "utf8"));
 const src = readFileSync(coreDir + "instrumentation.js", "utf8");
-const { SIGNALS } = await import(pathToFileURL(coreDir + "signals.js").href);
+const { SIGNALS } = await importCore("signals.js");
 const outDir = new URL("../../internal/capcore/", import.meta.url);
 const list = process.argv.includes("--list");
 

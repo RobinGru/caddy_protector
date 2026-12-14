@@ -13,14 +13,11 @@
 // are kept. Output (gzip): internal/capcore/testdata/behavior-vectors.json.gz.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
+import { importCore } from "./capjs.mjs";
 import { rng } from "./instr-lib.mjs";
 
-const require = createRequire(import.meta.url);
-const coreDir = require.resolve("capjs-core").replace(/index\.js$/, "");
-const { analyzeBehavior, validateTrace, traceDigest } = await import(pathToFileURL(coreDir + "behavior.js").href);
-const { agentFromTrace } = await import(pathToFileURL(coreDir + "agents.js").href);
+const { analyzeBehavior, validateTrace, traceDigest } = await importCore("behavior.js");
+const { agentFromTrace } = await importCore("agents.js");
 
 const OUT = new URL("../../internal/capcore/testdata/behavior-vectors.json.gz", import.meta.url);
 const realArg = process.argv.indexOf("--real");

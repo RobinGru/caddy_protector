@@ -3,12 +3,14 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 import { test } from "node:test";
 import { generateChallenge, validateChallenge } from "capjs-core";
 import { sha256Short } from "../assets/sha256.js";
 import { solveHashwx } from "../assets/solver.js";
 
-const wasmPath = new URL("./node_modules/capjs-core/src/hashwx.wasm", import.meta.url);
+const wasmPath = new URL("hashwx.wasm", pathToFileURL(createRequire(import.meta.url).resolve("capjs-core")));
 const module = await WebAssembly.compile(readFileSync(wasmPath));
 const secret = "0123456789abcdef0123456789abcdef";
 
