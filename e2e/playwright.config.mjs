@@ -1,6 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
-export const BASE_URL = "http://127.0.0.1:18080";
+// IPv6 loopback: under WSL mirrored networking with its firewall, connections to a
+// closed IPv4 loopback port time out (~2 min) instead of being refused, which
+// stalls Playwright's pre-start port check.
+export const BASE_URL = "http://[::1]:18080";
 
 export default defineConfig({
   testDir: "./tests",

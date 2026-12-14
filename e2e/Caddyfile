@@ -6,7 +6,7 @@
 	}
 }
 
-http://127.0.0.1:18080 {
+http://[::1]:18080 {
 	caddy_protector {
 		secret e2e-secret-0123456789abcdef0123456789abcdef
 		difficulty 2000
