@@ -9,6 +9,10 @@ Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jed
 3. Prüfe den Pull Request und anschließend die genaue Zielrevision auf `main`. Alle CI-Prüfungen müssen erfolgreich sein: Lint, Vet, Tests mit Race-Detector und Mindestabdeckung, Caddy-Integration, Build, Moduldateien, Sicherheitsprüfung, Widget-Unit-Tests (`Widget unit tests (Node)`) und Browser-Tests (`E2E (browsers)`).
 4. Wenn sich der Name eines Pflichtchecks ändert, aktualisiere den Eintrag in den aktiven Schutzregeln für `main`, statt die Prüfung abzuschalten. Der Go-Test meldet dauerhaft `Test (ubuntu)`; ein Go-Patch ändert den Checknamen nicht. Wähle den tatsächlich gemeldeten Check und behalte GitHub Actions als Quelle bei.
 
+## Befristete Ausnahmen der Sicherheitsprüfung
+
+`scripts/run-govulncheck.sh` wertet die JSON-Ausgabe von `govulncheck` aus und lässt nur Schwachstellen durch, die in [`scripts/govulncheck-exceptions.txt`](../scripts/govulncheck-exceptions.txt) mit ID, Ablaufdatum und Grund eingetragen sind. Die eingetragenen Advisories haben keine korrigierte Version und stammen aus Caddy selbst (`caddypki` → `smallstep/certificates` → `go-jose/v3`). Sie erscheinen als `::warning::`; jede andere ID und jede Ausnahme nach ihrem Ablaufdatum lässt die Prüfung fehlschlagen. Entferne einen Eintrag, sobald ein Caddy-Update die Abhängigkeit behebt, und verlängere ihn nur nach erneuter Entscheidung des Maintainers.
+
 ## Automatisches Zusammenführen
 
 GitHub Actions liest die Go-Version aus `go.mod`. Patchwechsel ändern den Namen der Pflichtprüfung nicht. Der Dependabot-Workflow führt ausschließlich reine Go-Patchupdates aus demselben Repository automatisch zusammen, und zwar nur für den von der vollständigen CI geprüften Commit. Er führt keinen Code aus dem Pull Request aus. Größere Versionssprünge, neue Abhängigkeiten und Workflow-Dateien bleiben manuell. In Pull Requests blockiert auch eine nicht erreichbare Schwachstellendatenbank den Merge nach dem zweiten Prüfversuch.

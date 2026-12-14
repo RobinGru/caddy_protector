@@ -1,34 +1,83 @@
 #!/bin/sh
 set -eu
 
+exceptions_file="$(dirname "$0")/govulncheck-exceptions.txt"
 output=$(mktemp)
-trap 'rm -f "$output"' EXIT
+errors=$(mktemp)
+trap 'rm -f "$output" "$errors"' EXIT
 
 is_infrastructure_failure() {
-	grep -Eiq 'dial tcp|network is unreachable|no such host|i/o timeout|tls handshake timeout|connection (refused|reset)|proxyconnect|temporary failure|service unavailable|HTTP (429|5[0-9][0-9])|rate limit' "$output"
+	cat "$output" "$errors" | grep -Eiq 'dial tcp|network is unreachable|no such host|i/o timeout|tls handshake timeout|connection (refused|reset)|proxyconnect|temporary failure|service unavailable|HTTP (429|5[0-9][0-9])|rate limit'
 }
 
 run_check() {
-	govulncheck ./... >"$output" 2>&1
+	govulncheck -format json ./... >"$output" 2>"$errors"
+}
+
+print_failure_output() {
+	cat "$errors" >&2
+	cat "$output" >&2
+}
+
+# Gibt die IDs aus, deren Trace eine Funktion erreicht (wie der Textmodus).
+affected_ids() {
+	jq -r 'select(.finding != null) | select(.finding.trace[0].function != null) | .finding.osv' "$output" | sort -u
+}
+
+# evaluate_findings <heute JJJJ-MM-TT>: 0 = bestanden, 1 = nicht ausgenommene oder abgelaufene IDs.
+evaluate_findings() {
+	today=$1
+	ids=$(affected_ids) || {
+		echo "::error::govulncheck-Ausgabe konnte nicht ausgewertet werden." >&2
+		return 1
+	}
+	[ -n "$ids" ] || return 0
+
+	failed=""
+	excepted=""
+	for id in $ids; do
+		expiry=$(awk -v id="$id" '$1 == id { print $2; exit }' "$exceptions_file" 2>/dev/null || true)
+		case $expiry in
+		[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
+			if [ "$today" \> "$expiry" ]; then
+				failed="$failed $id(Ausnahme abgelaufen am $expiry)"
+			else
+				excepted="$excepted $id(bis $expiry)"
+			fi
+			;;
+		*) failed="$failed $id" ;;
+		esac
+	done
+
+	if [ -n "$failed" ]; then
+		echo "::error::Schwachstellen ohne gültige Ausnahme:$failed" >&2
+		govulncheck ./... >&2 || true
+		return 1
+	fi
+	echo "::warning::govulncheck: befristet ausgenommene Schwachstellen (scripts/govulncheck-exceptions.txt):$excepted"
+	return 0
+}
+
+finish_ok() {
+	evaluate_findings "$(date -u +%F)"
+	exit $?
 }
 
 if run_check; then
-	cat "$output"
-	exit 0
+	finish_ok
 fi
 
-cat "$output" >&2
+print_failure_output
 if ! is_infrastructure_failure; then
 	exit 1
 fi
 
 echo "::warning::govulncheck konnte die Schwachstellendatenbank nicht erreichen; die Prüfung wird einmal wiederholt." >&2
 if run_check; then
-	cat "$output"
-	exit 0
+	finish_ok
 fi
 
-cat "$output" >&2
+print_failure_output
 if is_infrastructure_failure; then
 	if [ "${GOVULNCHECK_REQUIRED:-false}" = true ]; then
 		echo "::error::Die Schwachstellendatenbank bleibt nicht erreichbar. Für Pull Requests muss die Sicherheitsprüfung erfolgreich sein." >&2
