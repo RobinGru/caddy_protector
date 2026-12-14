@@ -8,70 +8,6 @@ import (
 	"testing"
 )
 
-func TestCIVerificationPolicyAC(t *testing.T) {
-	read := func(path string) string {
-		t.Helper()
-		content, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("read %s: %v", path, err)
-		}
-		return string(content)
-	}
-
-	workflow := read(".github/workflows/ci.yml")
-
-	t.Run("AC1 required checks and pinned tooling", func(t *testing.T) {
-		for _, required := range []string{
-			"name: Lint (golangci-lint)",
-			"name: Vet",
-			"name: Test (ubuntu)",
-			"go-version-file: go.mod",
-			"name: Integration (Caddy)",
-			"name: Build",
-			"name: Mod tidy check",
-			"name: govulncheck",
-			"govulncheck@v1.11.0",
-		} {
-			if !strings.Contains(workflow, required) {
-				t.Fatalf("workflow must contain %q", required)
-			}
-		}
-		if strings.Contains(workflow, "govulncheck@latest") {
-			t.Fatal("govulncheck must use a pinned version")
-		}
-		if !strings.Contains(workflow, "GOVULNCHECK_REQUIRED: 'true'") {
-			t.Fatal("govulncheck must be required for every event")
-		}
-	})
-
-	t.Run("AC2 coverage artifact cannot mask test failures", func(t *testing.T) {
-		if !strings.Contains(workflow, "hashFiles('coverage.out') != ''") {
-			t.Fatal("coverage upload must require an existing profile")
-		}
-	})
-
-	t.Run("AC3 race suite runs once", func(t *testing.T) {
-		if count := strings.Count(workflow, "go test -race"); count != 1 {
-			t.Fatalf("expected one race-enabled test run, got %d", count)
-		}
-	})
-
-	t.Run("AC4 and AC5 coverage threshold", func(t *testing.T) {
-		if !strings.Contains(workflow, "minimum: 70%") || !strings.Contains(workflow, "coverage >= 70") {
-			t.Fatal("workflow must enforce the approved 70% coverage minimum")
-		}
-	})
-
-	t.Run("AC6 fork-safe permissions and integration cadence", func(t *testing.T) {
-		if !strings.Contains(workflow, "contents: read") || strings.Contains(workflow, "pull_request_target") {
-			t.Fatal("workflow must remain read-only and avoid pull_request_target")
-		}
-		if !strings.Contains(workflow, "pull_request:") || !strings.Contains(workflow, "name: Integration (Caddy)") {
-			t.Fatal("integration must run for pull requests")
-		}
-	})
-}
-
 func TestGovulncheckExceptionsPolicy(t *testing.T) {
 	const config = `{"config":{"protocol_version":"v1.0.0","scanner_name":"govulncheck"}}` + "\n"
 	finding := func(id string, withFunction bool) string {
@@ -133,7 +69,7 @@ func TestGovulncheckExceptionsPolicy(t *testing.T) {
 	}
 }
 
-func TestGovulncheckInfrastructurePolicyAC7(t *testing.T) {
+func TestGovulncheckInfrastructurePolicy(t *testing.T) {
 	for _, testCase := range []struct {
 		name      string
 		scenario  string

@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
@@ -56,7 +57,7 @@ func (g *Gate) cookieScope(r *http.Request) string {
 // writeCookie issues the allow cookie for the request's scope and User-Agent.
 func (g *Gate) writeCookie(w http.ResponseWriter, r *http.Request, now time.Time) error {
 	id := make([]byte, 16)
-	if _, err := io.ReadFull(g.random, id); err != nil {
+	if _, err := io.ReadFull(rand.Reader, id); err != nil {
 		return err
 	}
 	expires := now.Add(g.allowFor)

@@ -3,12 +3,12 @@
 ## Kompatibilität
 
 - Go: `GO_VERSION` (getestet)
-- Caddy: `>= v2.11.9, < v3.0.0`
+- Caddy: `>= CADDY_VERSION, < v3.0.0`
 
 ## Installation
 
 ```sh
-xcaddy build v2.11.9 --with github.com/RobinGru/caddy_protector/v2@vMAJOR.MINOR.PATCH
+xcaddy build CADDY_VERSION --with github.com/RobinGru/caddy_protector/v2@vMAJOR.MINOR.PATCH
 ```
 
 ## Sicherheitsrelevante Änderungen

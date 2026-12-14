@@ -92,7 +92,7 @@ func TestNewValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.cfg.Difficulty != 400000 || s.cfg.Count != 4 || s.cfg.NoncesPerHash != 65536 ||
-		s.cfg.ChallengeTTL != 10*time.Minute || s.cfg.TokenTTL != 20*time.Minute {
+		s.cfg.ChallengeTTL != 10*time.Minute {
 		t.Errorf("defaults: %+v", s.cfg)
 	}
 }
@@ -170,7 +170,7 @@ func TestRedeemFlow(t *testing.T) {
 	ch := mustChallenge(t, s, "example.com")
 
 	r := redeem(s, "example.com", ch, t0.Add(time.Second))
-	if !r.Success || r.Reason != "" || r.Err != nil || !r.Expires.Equal(t0.Add(time.Second+20*time.Minute)) {
+	if !r.Success || r.Reason != "" || r.Err != nil {
 		t.Fatalf("first redeem: %+v", r)
 	}
 	if r := redeem(s, "example.com", ch, t0.Add(time.Second)); r.Success || r.Reason != ReasonAlreadyRedeemed {

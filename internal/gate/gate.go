@@ -6,10 +6,8 @@ package gate
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/netip"
@@ -38,8 +36,8 @@ type CookieConfig struct {
 	SameSite http.SameSite
 }
 
-// Config configures a Gate. Zero Now/Random/Logger select time.Now,
-// crypto/rand and a no-op logger.
+// Config configures a Gate. Zero Now/Logger select time.Now and
+// a no-op logger.
 type Config struct {
 	Core   Core
 	Prefix string // starts and ends with "/"
@@ -65,14 +63,8 @@ type Config struct {
 	// across config reloads). Nil creates private state.
 	State *State
 
-	// RedeemTimeout bounds one redeem; default 5s. It is checked before each
-	// hashwx verification and while waiting for a free instance; a single
-	// running verification is not interrupted.
-	RedeemTimeout time.Duration
-
 	Logger *zap.Logger
 	Now    func() time.Time
-	Random io.Reader
 }
 
 // Gate serves the challenge endpoints and validates allow cookies.
@@ -84,11 +76,9 @@ type Gate struct {
 	policy         string
 	returnStateKey []byte
 	cookieKey      []byte
-	redeemTimeout  time.Duration
 	lastOverflow   atomic.Int64 // unix nanoseconds of the last overflow warning
 	logger         *zap.Logger
 	nowFn          func() time.Time
-	random         io.Reader
 
 	limiter *rateLimiter
 	budget  *cookieBudget
@@ -132,27 +122,19 @@ func New(cfg Config) (*Gate, error) {
 		policy:         cfg.Policy,
 		returnStateKey: cfg.ReturnStateKey,
 		cookieKey:      cfg.CookieKey,
-		redeemTimeout:  cfg.RedeemTimeout,
 		logger:         cfg.Logger,
 		nowFn:          cfg.Now,
-		random:         cfg.Random,
 	}
 	state := cfg.State
 	if state == nil {
 		state = NewState(cfg.ChallengeRateLimit, cfg.CookieMaxRequestsPerMinute, cfg.CookieMaxIPs)
 	}
 	g.limiter, g.budget = state.limiter, state.budget
-	if g.redeemTimeout <= 0 {
-		g.redeemTimeout = 5 * time.Second
-	}
 	if g.logger == nil {
 		g.logger = zap.NewNop()
 	}
 	if g.nowFn == nil {
 		g.nowFn = time.Now
-	}
-	if g.random == nil {
-		g.random = rand.Reader
 	}
 	assets, err := loadAssets()
 	if err != nil {

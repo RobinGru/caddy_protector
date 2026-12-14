@@ -306,10 +306,8 @@ func TestInstancesWithSameSecretShareReplayStoreAndPool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	testGateOptions = gateOptions{noInstrumentation: true}
-	t.Cleanup(func() { testGateOptions = gateOptions{} })
 	provision := func() *CaddyProtector {
-		bb := &CaddyProtector{Secret: testSecret, Difficulty: 40}
+		bb := &CaddyProtector{Secret: testSecret, Difficulty: 40, gateOpts: gateOptions{noInstrumentation: true}}
 		t.Cleanup(func() { _ = bb.Cleanup() })
 		if err := bb.Provision(ctx); err != nil {
 			t.Fatal(err)

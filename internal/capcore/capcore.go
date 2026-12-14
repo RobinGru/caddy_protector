@@ -45,7 +45,6 @@ const (
 	maxTokenLen = 32 * 1024
 
 	defaultChallengeTTL = 10 * time.Minute
-	defaultTokenTTL     = 20 * time.Minute
 	minSecretLen        = 16
 )
 
@@ -76,9 +75,6 @@ type Config struct {
 	// without it no replay check happens. A full store fails open
 	// (flag bh_replay_unchecked). Use a store separate from the nonce store.
 	BehaviorReplay BehaviorReplayStore
-	// TokenTTL is the validity reported in Result.Expires after a successful
-	// redeem (capjs-core's tokenTtlMs). Default 20m. Addition to the contract.
-	TokenTTL time.Duration
 }
 
 // Challenge is the Cap format-2 challenge object sent to the widget.
@@ -225,9 +221,8 @@ func decodeSolutions(data json.RawMessage) ([]Solution, error) {
 // Result is the outcome of Redeem.
 type Result struct {
 	Success bool
-	Reason  string    // capjs-core reason string when !Success
-	Expires time.Time // now + TokenTTL when Success
-	Err     error     // internal errors only (Reason == ReasonInternal)
+	Reason  string // capjs-core reason string when !Success
+	Err     error  // internal errors only (Reason == ReasonInternal)
 	// RiskFlags are the non-gating detection flags of the instrumentation
 	// protocol (upstream order), set on success.
 	RiskFlags []string
@@ -273,9 +268,6 @@ func New(cfg Config, h Hasher, store NonceStore) (*Server, error) {
 	if cfg.ChallengeTTL == 0 {
 		cfg.ChallengeTTL = defaultChallengeTTL
 	}
-	if cfg.TokenTTL == 0 {
-		cfg.TokenTTL = defaultTokenTTL
-	}
 	if cfg.Difficulty > maxHashwxDifficulty {
 		return nil, fmt.Errorf("capcore: difficulty must be in [1, %d]", maxHashwxDifficulty)
 	}
@@ -285,8 +277,8 @@ func New(cfg Config, h Hasher, store NonceStore) (*Server, error) {
 	if cfg.NoncesPerHash < 1 || cfg.NoncesPerHash > maxHashwxNoncesPerHash {
 		return nil, fmt.Errorf("capcore: noncesPerHash must be in [1, %d]", maxHashwxNoncesPerHash)
 	}
-	if cfg.ChallengeTTL < time.Millisecond || cfg.TokenTTL < time.Millisecond {
-		return nil, errors.New("capcore: TTLs must be at least 1ms")
+	if cfg.ChallengeTTL < time.Millisecond {
+		return nil, errors.New("capcore: ChallengeTTL must be at least 1ms")
 	}
 	if cfg.BlockAutomatedBrowsers && !cfg.Instrumentation {
 		return nil, errors.New("capcore: BlockAutomatedBrowsers requires Instrumentation")
@@ -470,7 +462,7 @@ func (s *Server) Redeem(ctx context.Context, scope string, req RedeemRequest, no
 // replay nonce was consumed (instrumentation, then the behavior step); a
 // rejection burns the challenge, like upstream.
 func (s *Server) finishRedeem(deferred []deferredEntry, payload tokenPayload, req RedeemRequest, now time.Time) Result {
-	res := Result{Success: true, Expires: now.Add(s.cfg.TokenTTL)}
+	res := Result{Success: true}
 	var trace map[string]any
 	var bound *boundAgent
 	for _, d := range deferred {

@@ -1,14 +1,10 @@
 // Shared helpers for the instrumentation vector generators (gen-canon, gen-detect,
 // gen-verify). Dev tooling only: the Go runtime never executes Node.
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
-
-const require = createRequire(import.meta.url);
-const coreDir = require.resolve("capjs-core").replace(/index\.js$/, "");
+import { importCore } from "./capjs.mjs";
 
 // The package exports map hides these modules, so import them by file URL.
-export const instr = await import(pathToFileURL(coreDir + "instrumentation.js").href);
-export const detect = await import(pathToFileURL(coreDir + "detect.js").href);
+export const instr = await importCore("instrumentation.js");
+export const detect = await importCore("detect.js");
 
 // Deterministic PRNG (mulberry32) so regenerated vectors are stable.
 export function rng(seed) {

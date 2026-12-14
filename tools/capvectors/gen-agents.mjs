@@ -9,13 +9,10 @@
 // Latin-1 (what Node delivers); the Go test maps each rune <= 0xFF to a byte.
 import { writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
-import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
+import { importCore } from "./capjs.mjs";
 import { rng } from "./instr-lib.mjs";
 
-const require = createRequire(import.meta.url);
-const coreDir = require.resolve("capjs-core").replace(/index\.js$/, "");
-const agents = await import(pathToFileURL(coreDir + "agents.js").href);
+const agents = await importCore("agents.js");
 const { agentFromHeaders, agentFromCodes, summarizeAgent, parseSignatureAgent, AGENT_ARTIFACTS } = agents;
 
 const R = rng(0xa6e7);

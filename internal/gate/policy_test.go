@@ -2,7 +2,6 @@ package gate
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +14,7 @@ import (
 	"go.uber.org/zap/zaptest"
 
 	"github.com/RobinGru/caddy_protector/v2/internal/capcore"
+	"github.com/RobinGru/caddy_protector/v2/internal/tablehash"
 )
 
 func TestChallengeFromOtherPolicyIsRejected(t *testing.T) {
@@ -102,12 +102,6 @@ func TestRedeemRejectsTooManySolutionsWithBoundedMemory(t *testing.T) {
 	}
 }
 
-type tableHasher map[string]uint64
-
-func (h tableHasher) Hash(_ context.Context, seed [32]byte, nonce uint64) (uint64, error) {
-	return h[hex.EncodeToString(seed[:])+":"+strconv.FormatUint(nonce, 10)], nil
-}
-
 // fixedScopeCore redeems for the scope the recorded fixtures were minted for;
 // the gate's own scope (host and policy) is irrelevant for what is tested here.
 type fixedScopeCore struct {
@@ -167,7 +161,7 @@ func TestRedeemWithBrowserSolvedInstrumentationFixtures(t *testing.T) {
 		}
 		seen++
 		t.Run(fx.Name, func(t *testing.T) {
-			hasher := tableHasher{}
+			hasher := tablehash.Hasher{}
 			for _, h := range fx.Hashes {
 				v, err := strconv.ParseUint(h.Hash, 10, 64)
 				if err != nil {

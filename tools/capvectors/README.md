@@ -7,8 +7,8 @@ tests never execute Node; Node is only needed to regenerate or re-check vectors.
 ## Regenerate `internal/capcore/testdata/vectors.json`
 
 ```sh
+npm ci --ignore-scripts      # repository root (npm workspaces)
 cd tools/capvectors
-npm ci --ignore-scripts
 node gen.mjs
 ```
 
@@ -32,11 +32,12 @@ node check-go.mjs go-challenges.json
 runs it through the original `validateChallenge` (success, replay, wrong scope,
 wrong secret). Do not commit `go-challenges.json`.
 
-## Instrumentation (stage 2)
+## Instrumentation
 
 Dev dependencies: `playwright-core` (pinned, browsers are taken from
 `~/.cache/ms-playwright`, nothing is downloaded) and `acorn` (reads the upstream
-source). All scripts need `npm ci --ignore-scripts` first.
+source). All scripts need `npm ci --ignore-scripts` at the repository root first.
+`capjs.mjs` locates the pinned `capjs-core` for all scripts.
 
 ```sh
 node gen-templates.mjs      # -> internal/capcore/instr_templates.go, instr_signals.js.txt (needs gofmt in PATH)
@@ -59,6 +60,15 @@ node gen-instr-browser.mjs  # -> internal/capcore/testdata/instr-browser-fixture
   verdict; `TestInstrBrowserFixtures` redeems them with Go. The fixtures are
   not deterministic, regenerate only on purpose.
 
+Recorders (browser output is not deterministic, regenerate only on purpose; they
+fail if no browser could be launched):
+
+```sh
+npx playwright install chromium firefox
+node record-instr.mjs out.json     # real instrumentation results, consumed by gen-detect.mjs / gen-verify.mjs via --record
+node record-behavior.mjs out.json  # real behavior traces, consumed by gen-behavior.mjs via --real
+```
+
 Go-minted challenges, real browsers, original `validateChallenge`:
 
 ```sh
@@ -71,7 +81,7 @@ Playwright's headless browsers announce themselves, so with
 `blockAutomatedBrowsers` on the script answers `{blocked:true}`; the check
 expects exactly that path. Do not commit `go-instr.json`.
 
-## Behavior and agent detection (stage 3)
+## Behavior and agent detection
 
 - `gen-instr-diff.mjs` also covers `behavior: true` (12 seeds x block x behavior,
   full text for three cases); `TestGenerateInstrMatchesOriginal` requires the

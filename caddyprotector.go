@@ -221,6 +221,7 @@ type CaddyProtector struct {
 	challengeKey          []byte
 	gate                  *gate.Gate
 	hashPool              *hashwx.Pool // shared, see shared.go
+	gateOpts              gateOptions  // test seam, zero in production
 	nonceKey              string       // key of the shared nonce store, "" if not held
 	behaviorKey           string       // key of the shared behavior replay store, "" if not held
 	stateKey              string       // key of the shared gate state, "" if not held

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"time"
 
 	"go.uber.org/zap"
 
@@ -20,6 +21,11 @@ import (
 // token with 64 entries is about 15 KiB; the instrumentation payload "d" is up
 // to 65536 UTF-16 units, i.e. up to about 192 KiB UTF-8).
 const maxRedeemBodyBytes = 256 << 10
+
+// redeemTimeout bounds one redeem. It is checked before each hashwx
+// verification and while waiting for a free instance; a single running
+// verification is not interrupted.
+const redeemTimeout = 5 * time.Second
 
 type apiError struct {
 	Success bool   `json:"success"`
@@ -138,7 +144,7 @@ func (g *Gate) handleRedeem(w http.ResponseWriter, r *http.Request, addr netip.A
 		return
 	}
 
-	ctx, cancel := context.WithTimeout(r.Context(), g.redeemTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), redeemTimeout)
 	defer cancel()
 	req.Hints = requestHints(r)
 	res := g.core.Redeem(ctx, g.challengeScope(r), req, now)

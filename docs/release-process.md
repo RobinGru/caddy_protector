@@ -1,30 +1,33 @@
 # Release-Prozess
 
-Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jede Veröffentlichung. Ersetze `GO_VERSION` durch die tatsächlich geprüfte Go-Version. Die Go- und Caddy-Versionen müssen zu [go.mod](../go.mod), zur Caddy-Version des Integrationstests und zum [CI-Workflow](../.github/workflows/ci.yml) passen.
+Die [Release-Vorlage](../.github/RELEASE_TEMPLATE.md) ist die Grundlage für jede Veröffentlichung. Ersetze `GO_VERSION` und `CADDY_VERSION` durch die tatsächlich geprüften Versionen. Die Go- und Caddy-Versionen müssen zu [go.mod](../go.mod) und zur Caddy-Version des Integrationstests (`integrationCaddyVersion` in `integration_helpers_test.go`) passen. Maßgeblich für die Installationsversion und die getesteten Versionen ist das [README](../README.md#installation); die Werkzeugversionen stehen im [CI-Workflow](../.github/workflows/ci.yml).
 
 ## Vor der Veröffentlichung
 
 1. Wähle eine semantische Versionsnummer. Verwende für das Tag das Format `vMAJOR.MINOR.PATCH`. Ein vorhandenes Tag wird nicht wiederverwendet oder verschoben.
-2. Gleiche die Installationsversion im [README](../README.md#installation) und im [Test für die Release-Vorgaben](../release_contract_test.go) mit dem vorgesehenen Tag ab.
-3. Prüfe den Pull Request und anschließend die genaue Zielrevision auf `main`. Alle CI-Prüfungen müssen erfolgreich sein: Lint, Vet, Tests mit Race-Detector und Mindestabdeckung, Caddy-Integration, Build, Moduldateien, Sicherheitsprüfung, Widget-Unit-Tests (`Widget unit tests (Node)`) und Browser-Tests (`E2E (browsers)`).
-4. Wenn sich der Name eines Pflichtchecks ändert, aktualisiere den Eintrag in den aktiven Schutzregeln für `main`, statt die Prüfung abzuschalten. Der Go-Test meldet dauerhaft `Test (ubuntu)`; ein Go-Patch ändert den Checknamen nicht. Wähle den tatsächlich gemeldeten Check und behalte GitHub Actions als Quelle bei.
+2. Gleiche die Installationsversion im [README](../README.md#installation) mit dem vorgesehenen Tag ab.
+3. Prüfe den Pull Request und anschließend die genaue Zielrevision auf `main`. Alle CI-Prüfungen müssen erfolgreich sein: `Lint (golangci-lint)` (inkl. Prüfung der Moduldateien), `Test (ubuntu)` (Race-Detector, Mindestabdeckung), `Integration (Caddy)`, `govulncheck`, `Widget unit tests (Node)` und `E2E (browsers)`.
+4. Wenn sich der Name eines Pflichtchecks ändert, aktualisiere den Eintrag in den aktiven Schutzregeln für `main`, statt die Prüfung abzuschalten. Der Go-Test meldet dauerhaft `Test (ubuntu)`; ein Go-Patch ändert den Checknamen nicht. Wähle den tatsächlich gemeldeten Check und behalte GitHub Actions als Quelle bei. GitHub kann klassische Branch-Schutzregeln und den separaten Regelsatz [Protect main](https://github.com/RobinGru/caddy_protector/rules/20201130) auf denselben Branch anwenden; wenn trotz grüner CI ein alter Checkname einen Merge blockiert, prüfe beide Stellen.
 
 ## Lokale Prüfungen
 
-`govulncheck` und `xcaddy` müssen mit der Go-Version aus `go.mod` gebaut sein; mit einem älteren lokalen Go gebaut, scheitert `govulncheck` an der Standardbibliothek. Die Werkzeugversionen entsprechen denen im [CI-Workflow](../.github/workflows/ci.yml). Zusätzlich wird `jq` benötigt.
+`govulncheck` und `xcaddy` müssen mit der Go-Version aus `go.mod` gebaut sein; mit einem älteren lokalen Go gebaut, scheitert `govulncheck` an der Standardbibliothek. Installiere die Werkzeuge in den Versionen aus dem [CI-Workflow](../.github/workflows/ci.yml). Zusätzlich wird `jq` benötigt.
 
 ```sh
 GO_TOOLCHAIN=go$(go mod edit -json | jq -r .Go)
-GOTOOLCHAIN=$GO_TOOLCHAIN go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
-GOTOOLCHAIN=$GO_TOOLCHAIN go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7
+GOVULNCHECK_VERSION=$(grep -o 'govulncheck@v[0-9.]*' .github/workflows/ci.yml | head -n1 | cut -d@ -f2)
+XCADDY_VERSION=$(grep -o 'xcaddy@v[0-9.]*' .github/workflows/ci.yml | head -n1 | cut -d@ -f2)
+CADDY_VERSION=$(sed -n 's/^const integrationCaddyVersion = "\(.*\)"/\1/p' integration_helpers_test.go)
+GOTOOLCHAIN=$GO_TOOLCHAIN go install "golang.org/x/vuln/cmd/govulncheck@$GOVULNCHECK_VERSION"
+GOTOOLCHAIN=$GO_TOOLCHAIN go install "github.com/caddyserver/xcaddy/cmd/xcaddy@$XCADDY_VERSION"
 export PATH="$(go env GOPATH)/bin:$PATH"
 
-scripts/run-govulncheck.sh                                               # Sicherheitsprüfung
-go test -tags=integration -run '^TestCaddyIntegration' -count=1 ./...    # Caddy-Integration
-xcaddy build v2.11.9 --with github.com/RobinGru/caddy_protector/v2=.      # Caddy mit lokalem Modul
+scripts/run-govulncheck.sh                                                   # Sicherheitsprüfung
+go test -tags=integration -run '^TestCaddyIntegration' -count=1 ./...        # Caddy-Integration
+xcaddy build "$CADDY_VERSION" --with github.com/RobinGru/caddy_protector/v2=.  # Caddy mit lokalem Modul
 ```
 
-`scripts/run-govulncheck.sh` verwendet selbst die zu `go.mod` passende Toolchain; `govulncheck` und `jq` müssen im `PATH` liegen. Die Caddy-Version entspricht `integrationCaddyVersion` in `integration_helpers_test.go`.
+`scripts/run-govulncheck.sh` verwendet selbst die zu `go.mod` passende Toolchain; `govulncheck` und `jq` müssen im `PATH` liegen. Die Caddy-Version entspricht `integrationCaddyVersion`.
 
 ## Befristete Ausnahmen der Sicherheitsprüfung
 

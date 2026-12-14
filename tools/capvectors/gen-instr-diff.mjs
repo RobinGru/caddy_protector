@@ -9,12 +9,9 @@
 import crypto from "node:crypto";
 import { writeFileSync } from "node:fs";
 import module from "node:module";
-import { pathToFileURL } from "node:url";
 import { inflateRawSync } from "node:zlib";
-import { createRequire } from "node:module";
+import { importCore } from "./capjs.mjs";
 
-const require = createRequire(import.meta.url);
-const coreDir = require.resolve("capjs-core").replace(/index\.js$/, "");
 
 // SplitMix64, identical to streamRand in instr_gen_test.go: one draw per
 // Math.random(), per randomInt() and per 8 bytes of randomBytes().
@@ -40,7 +37,7 @@ crypto.randomBytes = (n) => {
 };
 module.syncBuiltinESMExports();
 
-const { generateInstrumentation } = await import(pathToFileURL(coreDir + "instrumentation.js").href);
+const { generateInstrumentation } = await importCore("instrumentation.js");
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const FULL_TEXT = new Set(["2:true:false", "3:false:true", "4:true:true"]);

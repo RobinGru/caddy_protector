@@ -10,15 +10,12 @@
 // Needs the browsers in ~/.cache/ms-playwright. Fixtures are not
 // deterministic (random scripts, browser state); regenerate only on purpose.
 import { writeFileSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-import { createRequire } from "node:module";
 import { openBrowser } from "./browser.mjs";
+import { importCore } from "./capjs.mjs";
 import { core, cryptoJs, findNonce } from "./lib.mjs";
 import { BEHAVIOR_SCENARIOS, HEADER_SETS } from "./scenarios.mjs";
 
-const require = createRequire(import.meta.url);
-const coreDir = require.resolve("capjs-core").replace(/index\.js$/, "");
-const { verifyInstrumentationResult } = await import(pathToFileURL(coreDir + "instrumentation.js").href);
+const { verifyInstrumentationResult } = await importCore("instrumentation.js");
 
 const SECRET = "browser-fixture-secret-0123456789abcdef";
 const SCOPE = "example.com";
