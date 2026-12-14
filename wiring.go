@@ -26,6 +26,9 @@ func (bb *CaddyProtector) buildGate(hasher capcore.Hasher) error {
 	core, err := capcore.New(capcore.Config{
 		Secret:     bb.challengeKey,
 		Difficulty: bb.Difficulty,
+
+		Instrumentation:        !bb.testNoInstrumentation,
+		BlockAutomatedBrowsers: bb.BlockAutomatedBrowsers && !bb.testNoInstrumentation,
 	}, hasher, store)
 	if err != nil {
 		return fmt.Errorf("Challenge-Kern konnte nicht erstellt werden: %w", err)

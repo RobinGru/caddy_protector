@@ -47,3 +47,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .cp-progress::-webkit-progress-value { transition: none; }
 }
+.cp-instr-frame {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  top: -9999px;
+  left: -9999px;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}

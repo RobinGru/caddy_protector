@@ -1,0 +1,698 @@
+{
+ "source": "capjs-core 0.1.25 generateChallenge + validateChallenge; instrumentation solved in real browsers (browser.mjs)",
+ "secret": "browser-fixture-secret-0123456789abcdef",
+ "scope": "example.com",
+ "difficulty": 8,
+ "count": 1,
+ "noncesPerHash": 16,
+ "fixtures": [
+  {
+   "name": "chromium-1",
+   "browser": "chromium 160.0.8195.19",
+   "stealth": false,
+   "block": false,
+   "nowMs": 1797250849261,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmIjoyLCJuIjoiMWZlNWZkYjIyZDk5MWM3NTliYTUxYmI4NDhmNzczOWQiLCJleHAiOjE3OTcyNTE0NDgyNDQsImlhdCI6MTc5NzI1MDg0ODI0NCwiZXYiOiI4aUMtRklGRjh6MHFlQUcyX3hQUTJrSTY4NWJGeS04TkpwUVZZdFY5SjJHa0dCUE9SbHlzSDc1Uzh4WjRNMjM4T3B0N1NLZWM0ZUNROE1kY29kZTJGd01TWFdhcWQyWkYwRkJGVUEyMV8xcXlyZnU1X3JvMGFfc1dtQmZfZGZJTnpzQXZYR3pqWHphd0ZlRHRMZl91SWx5Q05PdnVRaEJVSnhVREIxNldHZndOMGwwVXQweUZCOUdNS2tWcngzc2dfQ3N6QzFITUlEblNOTzlKYjBYOE9WTTJ4X0dYcHh6RDc4Nk1adGdZdS05Mk9YaF9TS2NBeEhFUFAtZGM2Y0JiaHVGYlhzVVlhTkRvc250YmFXc1JqUVpkeTZhLWl6Tm1DaTBCNnV1TkZ5NmhlREdJY1JoeHRNRTVBeUJabVRaZTd2RmU2NEZpM2h0c0l6WXRucFBVTWl1TEZyU2VlQXVYWGt5UXhtcnVfaDFjOFBGOVBtWTF6eEJMTmx6Z0p1MGdUNm1MX0x1dElucDlobjB3cUxfazZzMmpRd1V3aDlBTDM3SHg2U1FCQnppbnBwb0NSeEJzQkc3akFzRWUxTmxkWnZOWUxUSktTNGJYaVhGOVpkcFR6N3U0QjNuOGgzWjRSb2hjTXlHeHo3WHBCZFhRTVI4ajhHd3E1T0pxUnZYVTFOOWtOTDJWWWpkeXRSR2dSdUtZN19fMVFnQVgxTXN4NjQyd05FV3k5eFkyOUxKNFQySV9FbUxWSC1yOVhyYmxjT0VqLWxNb3pubTJQZFZrTGxTWlRsSmNsdTNpbG9ZZ0t0T3pfcGpETzJJOFhBODdKU1QtQlkwX1h2WHFLTTl3ZTdCNl85aVZKcXV5TFp2WlpJR3RIcjFVOG45RzdSeDBlZTNTRXRnTUhDTjVQSnROU0VaMWJtdzBSbTBVTEhpSzJCLXZ3QjJzNFluTTQtMlpPd1ltMlBhUHpxbU1aMTJjY2hXaGw1dzI5dUxwMzRTT2RHNVo3UC1VcHBmYWZEVGJSUlpxMXZ3NTBJemVMQXRyU3lCRW1aazJ2Zzk2Iiwic2siOiJleGFtcGxlLmNvbSJ9.kFXg-HWSlvtZpDRJMxmR3qnUe8LU_dXI3W5S8WpQP6Q",
+   "solutions": [
+    {
+     "nonce": "4"
+    },
+    {
+     "instr": {
+      "i": "7ed0249b3ea1d05ce7431a96e7b00fe3",
+      "state": {
+       "vqkbow8w64lx": 900760,
+       "xvk0vuff6hq6": 100295,
+       "slf7fz9gaknt": 996070,
+       "vs48439z2f5s": 819134
+      },
+      "d": "{\"ag\":[\"cdp_trap\"],\"bh\":null,\"ce\":0,\"el\":966,\"hp\":{\"cdp\":true,\"dm\":false,\"doc\":false,\"ec\":[0,0,0],\"ha\":[],\"nav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"ddg\":false,\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\",\"webdriver\":true}},\"ia\":null,\"p\":{\"activeText\":[\"rgb(255, 0, 0)\",false],\"cv\":[1,2162],\"deviceMemory\":32,\"em\":[160,75],\"eme\":0,\"engine\":{\"hasChrome\":false,\"hasMozInnerScreenX\":false},\"evalLen\":33,\"fm\":1156.97,\"fontWidths\":[1200.88,1156.97,1083.7,1200.88,1156.97,1080.19,1156.97,1156.97,1156.97,1220.84,1370.47,1156.97,1156.97,1156.97,1156.97,1200.88,1156.97],\"glsh\":{\"r\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"t\":\"glsl\"},\"gpu\":{\"a\":\"\",\"f\":false,\"n\":true,\"v\":\"\"},\"hev\":{\"ar\":\"x86\",\"bi\":\"64\",\"fl\":\"Chromium,HeadlessChrome,Not)A;Brand\",\"fv\":\"160.0.8195.19\",\"pv\":\"\"},\"ig\":[],\"isExtended\":false,\"juggler\":null,\"kbd\":null,\"langs\":[1,true],\"lc\":[1215752191,true],\"lies\":[],\"mainNav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\"},\"maxTouchPoints\":0,\"mc\":[1,1],\"mct\":false,\"na\":255,\"nl\":0,\"no\":[],\"oscpu\":\"__undefined\",\"outerWH\":[1280,720],\"pdfViewerEnabled\":false,\"plugins\":{\"length\":0},\"productSub\":\"20030107\",\"screen\":{\"dpr\":1,\"height\":720,\"width\":1280},\"sd\":[],\"sg\":{\"attackGlobals\":{\"s\":0,\"v\":[]},\"automationMarkers\":{\"s\":0,\"v\":[]},\"createElementOverride\":{\"s\":0,\"v\":false},\"cssTrigonometry\":{\"s\":0,\"v\":\"calc(0.512965px)\"},\"deviceMemory\":{\"s\":0,\"v\":32},\"eventIsTrusted\":{\"s\":0,\"v\":false},\"fontList\":{\"s\":0,\"v\":[\"DejaVu Sans\",\"FreeSans\",\"Liberation Sans\",\"Noto Color Emoji\",\"Ubuntu\"]},\"frameWebdriver\":{\"s\":0,\"v\":true},\"getterToStringTrap\":{\"s\":0,\"v\":false},\"hardwareConcurrency\":{\"s\":0,\"v\":24},\"instanceOverrides\":{\"s\":0,\"v\":[]},\"intlLocale\":{\"s\":0,\"v\":\"en-US\"},\"languages\":{\"s\":0,\"v\":[\"en-US\"]},\"languagesWritable\":{\"s\":0,\"v\":false},\"mathRandom\":{\"s\":0,\"v\":[1812455955,152999738,619546617,413794764,1723034938,746078067]},\"mathResults\":{\"s\":0,\"v\":[1.4470237543681796,691.4686750787736,1.4134993745354596,1.6472311463710958,0.4636476090008061,1.4722194895832204,0.1746721990082397,4.641588833612779,0.873119622676856,11013.232920103323,36315.502674246636,0.6487212707001282,1.9459101490553132,2.302585092994046,0.8450980400142568,2.807354922057604,0.8178819121159085,10.017874927409903,1.4214488238747245,0.6043677771171635,1.9275814160560206e-50]},\"mimeTypePrototypes\":{\"s\":0,\"v\":true},\"monochromeDepth\":{\"s\":0,\"v\":0},\"nanSignByte\":{\"s\":0,\"v\":255},\"navigatorMethodNames\":{\"s\":0,\"v\":[]},\"nodeProcess\":{\"s\":-1,\"v\":null},\"oscpu\":{\"s\":-1,\"v\":null},\"pdfViewerEnabled\":{\"s\":0,\"v\":false},\"platform\":{\"s\":0,\"v\":\"Linux x86_64\"},\"pluginPrototypes\":{\"s\":0,\"v\":true},\"radioFontFamily\":{\"s\":-1,\"v\":null},\"strippedBrowser\":{\"s\":0,\"v\":false},\"timezone\":{\"s\":0,\"v\":\"Europe/Berlin\"},\"touchSupport\":{\"s\":0,\"v\":[0,false,false]},\"userAgent\":{\"s\":0,\"v\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\"},\"vendor\":{\"s\":0,\"v\":\"Google Inc.\"},\"vendorGlobals\":{\"s\":0,\"v\":[]},\"webgl2Limits\":{\"s\":0,\"v\":[8192,16384,8192,8192,8192,32,32,64,16,4096,4096,31,1,1,1,1023,2048,2048,6,6,4,72,65536,14,14,16384,16384,128,128,124,15,1073741823,256,4]},\"webglRenderer\":{\"s\":0,\"v\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\"}},\"sm\":1,\"stealth\":{\"iframe\":false,\"runtime\":false},\"tamper\":{\"fnToString\":true,\"getImageData\":true,\"getParameterWebGL\":true,\"permissionsQuery\":true,\"toDataURL\":true},\"tzo\":0,\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\",\"uaData\":{\"brands\":[\"Chromium/160\",\"HeadlessChrome/160\",\"Not)A;Brand/99\"],\"mobile\":false},\"uaDataPresent\":true,\"urlq\":\"q:/\",\"voices\":null,\"webdriver\":true,\"workerNav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\"},\"ws\":3},\"v\":1,\"vp\":[1280,720]}"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "seed": "790df30c74053756c8c302c506bed900baa9f4327ea53d8fc8e8e03e0f0774d1",
+     "nonce": "0",
+     "hash": "10307862228671269058"
+    },
+    {
+     "seed": "790df30c74053756c8c302c506bed900baa9f4327ea53d8fc8e8e03e0f0774d1",
+     "nonce": "1",
+     "hash": "14656154664737682263"
+    },
+    {
+     "seed": "790df30c74053756c8c302c506bed900baa9f4327ea53d8fc8e8e03e0f0774d1",
+     "nonce": "2",
+     "hash": "10998576847715581404"
+    },
+    {
+     "seed": "790df30c74053756c8c302c506bed900baa9f4327ea53d8fc8e8e03e0f0774d1",
+     "nonce": "3",
+     "hash": "9334197610902490425"
+    },
+    {
+     "seed": "790df30c74053756c8c302c506bed900baa9f4327ea53d8fc8e8e03e0f0774d1",
+     "nonce": "4",
+     "hash": "689954043661570115"
+    }
+   ],
+   "original": {
+    "success": true,
+    "reason": "",
+    "riskFlags": [
+     "cdp_console_trap",
+     "software_renderer"
+    ]
+   },
+   "verdict": {
+    "valid": true,
+    "reason": "",
+    "riskFlags": [
+     "cdp_console_trap",
+     "software_renderer"
+    ],
+    "blockedBy": [
+     "webdriver_true",
+     "headless_token",
+     "chrome_object_missing",
+     "signals_bot"
+    ]
+   }
+  },
+  {
+   "name": "chromium-2",
+   "browser": "chromium 160.0.8195.19",
+   "stealth": false,
+   "block": false,
+   "nowMs": 1797250850260,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmIjoyLCJuIjoiZmUyMzJmYTVkOGZlOGZkMTlhM2M0NmNkNDg2YTg0ZDUiLCJleHAiOjE3OTcyNTE0NDkyNjQsImlhdCI6MTc5NzI1MDg0OTI2NCwiZXYiOiJzdjl4SkY2V28tV3M3RF9pRW5WNHhCX3dMQWhiZDMtb2V2TS1jWVotNGhrcGdTbmpUdkVHeXNIaU8wUk81cFZNa24tSmgyTVZwNWZxcU1XUElfN0QzeHBVQjhMb1k4YjRWcUNMTlpDTjFjYmt4QkpSdmFsaTRLMDV1WkZGeWgyQ014TTliVlFxV3BhVWp6b1NhcF9DZFY0N0ZkUzhPUm1IVEo5WGJzdGJadjl5TXp4aFZ3cTM4NkltckN2XzN6UGZlck5XNnRDZEJ2b0Z0UGJCbkZ1cVN1ejhFR0dnRHRWbzdZdjZnVXZfeGhlenFDVGNpY2RISUdLbThTTFAwMnozRG5GMk56Tk5vVzJyeV9lS2RzTEhtQWxCN2M2SndpeVl4V3NqOEFTRDZZUmdEWkZ0WXZLR2d2V21yTEg1R1YzdzZmaE5oSkNfUHpxT3IxY0xLbVFCQkNGZFBmT3RCSEdsLUJlcHk1MkJuNlpIX1QtV0sydHBqaWg2TVY5YVNOSS0zOHFwbWRDVmZOY0hnd2lsc05KSVo4VENaRzh1ZXdSRDU2WkNUMnk5TUJoTXgzd2t2QTlrRjBpemM1MGota0dJREZwU3hVNjJqRTNOS1lJdzR6UE1HQUlVc0ZvZFBxTUV1WnpCdVVqX0lmQTNwY2l5aW5qX3pwX1ZhZEZtX1NIc2NLQzY4UUI2WmNiampla1dMRFhoZEJ3a0VZd0F1dDJUUWxkX0RDc2M4R1lncVQ1WGlycDFDVUJJOUkzT2U5VHdrZkhuZ0V0ZFJKUFVFa2N1aU9SOHMyOERsM1JXaFdaWm5XbHpXZXBNTElIMXM4WjBTejNSeUdBOGo0QUhMOEVmc3cxcHk0MlBheTJYQ25mZTE5U0ZBcW1Xal9EZy1TVzVtVXRrM21EQUpWVy13blNiZWRtVzhTenhkNC1qT0tvZXo1NVdTSE94dmx6SGZOSmhlNTBReHBXT0p1Qy1ZNjlnUk44TGp0d3RKZlEtenVoQjI3R3Ztdmx5WE00UEg2ZGZZbENtbkJrMmU5MDJyX1pfNDI0ZDlxbjZUdFkiLCJzayI6ImV4YW1wbGUuY29tIn0.03tiEOlStoq6_3QYdg4v-mP6yQQ7Br3aEGIGNAbXja4",
+   "solutions": [
+    {
+     "nonce": "2"
+    },
+    {
+     "instr": {
+      "i": "850f07a3c696240f7f9601d45ecd0f89",
+      "state": {
+       "ur9zw27r6nvx": 166861,
+       "xkson03f7riv": 453409,
+       "p1ribnsi41fi": 186899,
+       "gpf7611yx354": 307646
+      },
+      "d": "{\"ag\":[\"cdp_trap\"],\"bh\":null,\"ce\":0,\"el\":954,\"hp\":{\"cdp\":true,\"dm\":false,\"doc\":false,\"ec\":[0,0,0],\"ha\":[],\"nav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"ddg\":false,\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\",\"webdriver\":true}},\"ia\":null,\"p\":{\"activeText\":[\"rgb(255, 0, 0)\",false],\"cv\":[1,2286],\"deviceMemory\":32,\"em\":[160,75],\"eme\":0,\"engine\":{\"hasChrome\":false,\"hasMozInnerScreenX\":false},\"evalLen\":33,\"fm\":1156.97,\"fontWidths\":[1200.88,1156.97,1083.7,1200.88,1156.97,1080.19,1156.97,1156.97,1156.97,1220.84,1370.47,1156.97,1156.97,1156.97,1156.97,1200.88,1156.97],\"glsh\":{\"r\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"t\":\"glsl\"},\"gpu\":{\"a\":\"\",\"f\":false,\"n\":true,\"v\":\"\"},\"hev\":{\"ar\":\"x86\",\"bi\":\"64\",\"fl\":\"Chromium,HeadlessChrome,Not)A;Brand\",\"fv\":\"160.0.8195.19\",\"pv\":\"\"},\"ig\":[],\"isExtended\":false,\"juggler\":null,\"kbd\":null,\"langs\":[1,true],\"lc\":[1215752191,true],\"lies\":[],\"mainNav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\"},\"maxTouchPoints\":0,\"mc\":[1,1],\"mct\":false,\"na\":255,\"nl\":0,\"no\":[],\"oscpu\":\"__undefined\",\"outerWH\":[1280,720],\"pdfViewerEnabled\":false,\"plugins\":{\"length\":0},\"productSub\":\"20030107\",\"screen\":{\"dpr\":1,\"height\":720,\"width\":1280},\"sd\":[],\"sg\":{\"attackGlobals\":{\"s\":0,\"v\":[]},\"automationMarkers\":{\"s\":0,\"v\":[]},\"createElementOverride\":{\"s\":0,\"v\":false},\"cssTrigonometry\":{\"s\":0,\"v\":\"calc(0.512965px)\"},\"deviceMemory\":{\"s\":0,\"v\":32},\"eventIsTrusted\":{\"s\":0,\"v\":false},\"fontList\":{\"s\":0,\"v\":[\"DejaVu Sans\",\"FreeSans\",\"Liberation Sans\",\"Noto Color Emoji\",\"Ubuntu\"]},\"frameWebdriver\":{\"s\":0,\"v\":true},\"getterToStringTrap\":{\"s\":0,\"v\":false},\"hardwareConcurrency\":{\"s\":0,\"v\":24},\"instanceOverrides\":{\"s\":0,\"v\":[]},\"intlLocale\":{\"s\":0,\"v\":\"en-US\"},\"languages\":{\"s\":0,\"v\":[\"en-US\"]},\"languagesWritable\":{\"s\":0,\"v\":false},\"mathRandom\":{\"s\":0,\"v\":[1343344492,242673644,1925002781,1873561979,1305058426,468208122]},\"mathResults\":{\"s\":0,\"v\":[1.4470237543681796,691.4686750787736,1.4134993745354596,1.6472311463710958,0.4636476090008061,1.4722194895832204,0.1746721990082397,4.641588833612779,0.873119622676856,11013.232920103323,36315.502674246636,0.6487212707001282,1.9459101490553132,2.302585092994046,0.8450980400142568,2.807354922057604,0.8178819121159085,10.017874927409903,1.4214488238747245,0.6043677771171635,1.9275814160560206e-50]},\"mimeTypePrototypes\":{\"s\":0,\"v\":true},\"monochromeDepth\":{\"s\":0,\"v\":0},\"nanSignByte\":{\"s\":0,\"v\":255},\"navigatorMethodNames\":{\"s\":0,\"v\":[]},\"nodeProcess\":{\"s\":-1,\"v\":null},\"oscpu\":{\"s\":-1,\"v\":null},\"pdfViewerEnabled\":{\"s\":0,\"v\":false},\"platform\":{\"s\":0,\"v\":\"Linux x86_64\"},\"pluginPrototypes\":{\"s\":0,\"v\":true},\"radioFontFamily\":{\"s\":-1,\"v\":null},\"strippedBrowser\":{\"s\":0,\"v\":false},\"timezone\":{\"s\":0,\"v\":\"Europe/Berlin\"},\"touchSupport\":{\"s\":0,\"v\":[0,false,false]},\"userAgent\":{\"s\":0,\"v\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\"},\"vendor\":{\"s\":0,\"v\":\"Google Inc.\"},\"vendorGlobals\":{\"s\":0,\"v\":[]},\"webgl2Limits\":{\"s\":0,\"v\":[8192,16384,8192,8192,8192,32,32,64,16,4096,4096,31,1,1,1,1023,2048,2048,6,6,4,72,65536,14,14,16384,16384,128,128,124,15,1073741823,256,4]},\"webglRenderer\":{\"s\":0,\"v\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\"}},\"sm\":1,\"stealth\":{\"iframe\":false,\"runtime\":false},\"tamper\":{\"fnToString\":true,\"getImageData\":true,\"getParameterWebGL\":true,\"permissionsQuery\":true,\"toDataURL\":true},\"tzo\":0,\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\",\"uaData\":{\"brands\":[\"Chromium/160\",\"HeadlessChrome/160\",\"Not)A;Brand/99\"],\"mobile\":false},\"uaDataPresent\":true,\"urlq\":\"q:/\",\"voices\":null,\"webdriver\":true,\"workerNav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/160.0.8195.19 Safari/537.36\"},\"ws\":3},\"v\":1,\"vp\":[1280,720]}"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "seed": "ad02097457cebe2d59106cdd481f33f15d88776273d0a34f91ac6dfcd4275096",
+     "nonce": "0",
+     "hash": "2620538312796966053"
+    },
+    {
+     "seed": "ad02097457cebe2d59106cdd481f33f15d88776273d0a34f91ac6dfcd4275096",
+     "nonce": "1",
+     "hash": "13761917467823582365"
+    },
+    {
+     "seed": "ad02097457cebe2d59106cdd481f33f15d88776273d0a34f91ac6dfcd4275096",
+     "nonce": "2",
+     "hash": "629524803272051151"
+    }
+   ],
+   "original": {
+    "success": true,
+    "reason": "",
+    "riskFlags": [
+     "cdp_console_trap",
+     "software_renderer"
+    ]
+   },
+   "verdict": {
+    "valid": true,
+    "reason": "",
+    "riskFlags": [
+     "cdp_console_trap",
+     "software_renderer"
+    ],
+    "blockedBy": [
+     "webdriver_true",
+     "headless_token",
+     "chrome_object_missing",
+     "signals_bot"
+    ]
+   }
+  },
+  {
+   "name": "chromium-block-1",
+   "browser": "chromium 160.0.8195.19",
+   "stealth": false,
+   "block": true,
+   "nowMs": 1797250850305,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmIjoyLCJuIjoiODVmMDUwYTE0ZGNmM2RkMDVlNjRmY2U2NjU3YTVjNjEiLCJleHAiOjE3OTcyNTE0NTAyNjEsImlhdCI6MTc5NzI1MDg1MDI2MSwiZXYiOiJtZjNLMFlmNW5faFFIRVE3MG04REY3TXE3VUQ2RllmUmtoUzk5eWc0Yk1ya1M4NkJtUmV2Tlg4NUJXQXFMamQ4WE9GVVg0ajBpWFlJenFicTVyaFVuU2ZlVTVKd1gxSEhuaW1pZlU0bVlLUEcxaHktYTcySWo5RzVyTXhSOWFranROTlQwNFdHaXBWS3NrVW5NenUwYk9zSEdvU3ZKT0Y5Q2ZBMmxXV1hjWU5LUHhHcXBjdW9XOTdacVhsa3NtRUJScm9DeWc0SHQxTGgyWVpicFR3ZWVkWTMwTE5sZkNDdjRiV1NwSTYxVHhxRE56NGxvM3dzemJ5ZWVfd1ZzVDNkZU1EdUdmRllqWXFqSlZnaGlaOWg0QXk1TnZOZ25BNVZvclpJMXRmMy13RzlNZjEtTEJUXy05MElXdUozUUtMbmptWFRKakJ1ODc1N1YxcnFXcXFlYTZwbVBibXlRUVRnaGdNdVZfQzlKdlNSU0dRQ2FHTzFQTzRpaWNpd3Y5ZlJfZE5BSlhiLWxjcWpRTUNWX1dzdHNqODNOUHE1LVJJMlk1aElldmZKbnBmZk5TblMtN3Z4bHhTbWR0VUhqdjZWeWl0ekpkTFdDT3ptQ0c2NTVzMnBJY2poQ2RienBMbnZLRmlHQ1VobGxrV01rX0hBNl9sZUd0M3VzdjNQc01oaW0tdU9RVjEwSTA1RlBLZnVXeVFjVzhJeDQtQmhLWW5oa0hpN0VNQ2xXSHBBSGJkUnRhS29YUGZMNTJkVVp2NHhfYUJsOUdTcDdmRW1TUGxIX2ZhUXpzNC15RmFuS2pLOVRXS3h6Z09EVks2WTRoT0RaRzhxQUpaWjhkZWxtLVBkWlVmM2tJTjZzVjZrdGkxblh4VnZLNlliODdUV25vUFdxLVBaZHNLZDhoRXJWQ1R3X1BXUXJWN0JiTi1ZNW52c3ZzX1p6dFBNZnRUMVhsSzN1MWlBUmlnVnp0WTRsY0VRT0h4MDZEd3ZOa0dCNHYxMk81QWcyaGVMZW11eWExY25CTzdMNnUzRnJiWVlVbFFlZU9aR1NRTzhla0w5SEFudSIsInNrIjoiZXhhbXBsZS5jb20ifQ.xpMJL6bHgMw_RXPv6khtmbD3KqD8Mh1oqjT0-IJCGXQ",
+   "solutions": [
+    {
+     "nonce": "8"
+    },
+    {
+     "blocked": true
+    }
+   ],
+   "hashes": [
+    {
+     "seed": "bce5509a6b1a6a02c07ca1e619576937ebfffb1fee1d96d6810d6ad6106b0c61",
+     "nonce": "0",
+     "hash": "4508385525803670449"
+    },
+    {
+     "seed": "bce5509a6b1a6a02c07ca1e619576937ebfffb1fee1d96d6810d6ad6106b0c61",
+     "nonce": "1",
+     "hash": "12446679347622619715"
+    },
+    {
+     "seed": "bce5509a6b1a6a02c07ca1e619576937ebfffb1fee1d96d6810d6ad6106b0c61",
+     "nonce": "2",
+     "hash": "4099559119142179266"
+    },
+    {
+     "seed": "bce5509a6b1a6a02c07ca1e619576937ebfffb1fee1d96d6810d6ad6106b0c61",
+     "nonce": "3",
+     "hash": "15036559626874956966"
+    },
+    {
+     "seed": "bce5509a6b1a6a02c07ca1e619576937ebfffb1fee1d96d6810d6ad6106b0c61",
+     "nonce": "4",
+     "hash": "13260786188475255227"
+    },
+    {
+     "seed": "bce5509a6b1a6a02c07ca1e619576937ebfffb1fee1d96d6810d6ad6106b0c61",
+     "nonce": "5",
+     "hash": "10622956034411547784"
+    },
+    {
+     "seed": "bce5509a6b1a6a02c07ca1e619576937ebfffb1fee1d96d6810d6ad6106b0c61",
+     "nonce": "6",
+     "hash": "11375385495098738604"
+    },
+    {
+     "seed": "bce5509a6b1a6a02c07ca1e619576937ebfffb1fee1d96d6810d6ad6106b0c61",
+     "nonce": "7",
+     "hash": "17367151197366636760"
+    },
+    {
+     "seed": "bce5509a6b1a6a02c07ca1e619576937ebfffb1fee1d96d6810d6ad6106b0c61",
+     "nonce": "8",
+     "hash": "1628689206891021000"
+    }
+   ],
+   "original": {
+    "success": false,
+    "reason": "instr_automated_browser",
+    "riskFlags": []
+   },
+   "verdict": null
+  },
+  {
+   "name": "chromium-stealth-1",
+   "browser": "chromium 160.0.8195.19",
+   "stealth": true,
+   "block": false,
+   "nowMs": 1797250851339,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmIjoyLCJuIjoiZjE5NDY5MzJkMGYyOWRmYzUxOGNkYzhiNWNlN2RlZGIiLCJleHAiOjE3OTcyNTE0NTAzMDYsImlhdCI6MTc5NzI1MDg1MDMwNiwiZXYiOiI2V01VYmtBbnBMeXEzQV84SVBnckJUYmE5RkJkNFFzR1Z5dlpFbWpUSkxBMEFTckNzSnZwU1Q0aEtXMTIweHVLamVjMldBUUN1MEJmZlp5UzNCUllXcUJqX3ZBaG1ydVVMWlJIaUZ4ZTU0dkxzSlFmZXlEdmJVR3VaSTF3V2lnLUFEb25LT1hGZTFVS18zT2hVNFM2dDFFN3B6WHdVUDZyZGpKanhkQXlkUzFXYlhCcUc4aTFJTU5VODUwN3p5WWliOTYwcFotSk1wTWJwTGdVR2JrdWtlU2poVy1RcGhZUWZXNHdCTm9DWFhRTFZIQTVkV3hLZ3VXZ2pEa0FrY0xNZWdUeVFNYWN6N2dBLXpsMmhROGhCZUFnQTZzZHBXY2lac2QwdG5ralprNHQ3YXpGWjFuZm1PQk1nMkd0aDc4UDNNSVdUaFZGUzdxUVRpY3JscDk0NFFaSlB2UkJWV2FCQldFR1ZNTzFNSjJMbTVFN2h3WElXZExXUTFwUUdGcG5hb3NCdXh4VEV1RlA2U1prN3FzTzJHVGR2clNWZllZc0tPdk52OS1fYjNBY0x6UFJRYk92dDc3UHFSZkFzb1FIb2R0U2dDNVU3bmtWeXZ3VUJ6X3lGUWQxQVQtMm11VVNOSTU0UmdQdV9lX3NVamVVX083cExHb2M2VDljem1xWGgwZk1CbDZRU2N0YjVwcU1SMzdiWUlKMWYwSzhQdnQycW0zajN5UG1xaGNIZTVWcTJ6NGppRlBLWGtTYXN2ODZwLVFDazJFcnFuckdYNWRjbGtpMTM0Y2dlWThud2hVQURwRmhuYkVoZEw0OGJ3cEFrbms1c1pTLVlDOFdqNW1zWmRKc2RvcGZoa185RW10cVVkQW1QZnVRbFZwaGJQbDNDUk1OeXlWX0lkRlpYMG9HYTJpOWtPTldNRHBheWdYeU5ENEhPaHBjdTVBdTNKVDNfNmFBME5rS000QTdDdlVUbk5xN1hTYTVKUlBsR3VwbE1kUVpPQ3FZVlMtRXJ5SWZHa1BhZVhGcFlJMzhqalJnel9RRE5Pd0p5USIsInNrIjoiZXhhbXBsZS5jb20ifQ.m2M5DBN1xGchKe8ASVW6qYorn46BgSQLZXGW78007nM",
+   "solutions": [
+    {
+     "nonce": "0"
+    },
+    {
+     "instr": {
+      "i": "6cc7e996a40ce79095bea1dc5fac1401",
+      "state": {
+       "k92mx0s09h6p": 657940,
+       "w1gb1o40bcz1": 876282,
+       "u8zi4c9cxvn7": 384951,
+       "vkv3jv94mtcd": 840252
+      },
+      "d": "{\"ag\":[\"cdp_trap\"],\"bh\":null,\"ce\":0,\"el\":984,\"hp\":{\"cdp\":true,\"dm\":false,\"doc\":false,\"ec\":[0,0,0],\"ha\":[],\"nav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"ddg\":false,\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\",\"webdriver\":false}},\"ia\":null,\"p\":{\"activeText\":[\"rgb(255, 0, 0)\",false],\"cv\":[1,2530],\"deviceMemory\":32,\"em\":[160,75],\"eme\":0,\"engine\":{\"hasChrome\":false,\"hasMozInnerScreenX\":false},\"evalLen\":33,\"fm\":1156.97,\"fontWidths\":[1200.88,1156.97,1083.7,1200.88,1156.97,1080.19,1156.97,1156.97,1156.97,1220.84,1370.47,1156.97,1156.97,1156.97,1156.97,1200.88,1156.97],\"glsh\":{\"r\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"t\":\"glsl\"},\"gpu\":{\"a\":\"\",\"f\":false,\"n\":true,\"v\":\"\"},\"hev\":{\"ar\":\"x86\",\"bi\":\"64\",\"fl\":\"Chromium,HeadlessChrome,Not)A;Brand\",\"fv\":\"160.0.8195.19\",\"pv\":\"\"},\"ig\":[],\"isExtended\":false,\"juggler\":null,\"kbd\":null,\"langs\":[1,true],\"lc\":[1215752191,true],\"lies\":[],\"mainNav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\"},\"maxTouchPoints\":0,\"mc\":[1,1],\"mct\":false,\"na\":255,\"nl\":0,\"no\":[],\"oscpu\":\"__undefined\",\"outerWH\":[1280,720],\"pdfViewerEnabled\":false,\"plugins\":{\"length\":0},\"productSub\":\"20030107\",\"screen\":{\"dpr\":1,\"height\":720,\"width\":1280},\"sd\":[],\"sg\":{\"attackGlobals\":{\"s\":0,\"v\":[]},\"automationMarkers\":{\"s\":0,\"v\":[]},\"createElementOverride\":{\"s\":0,\"v\":false},\"cssTrigonometry\":{\"s\":0,\"v\":\"calc(0.512965px)\"},\"deviceMemory\":{\"s\":0,\"v\":32},\"eventIsTrusted\":{\"s\":0,\"v\":false},\"fontList\":{\"s\":0,\"v\":[\"DejaVu Sans\",\"FreeSans\",\"Liberation Sans\",\"Noto Color Emoji\",\"Ubuntu\"]},\"frameWebdriver\":{\"s\":0,\"v\":false},\"getterToStringTrap\":{\"s\":0,\"v\":false},\"hardwareConcurrency\":{\"s\":0,\"v\":24},\"instanceOverrides\":{\"s\":0,\"v\":[]},\"intlLocale\":{\"s\":0,\"v\":\"en-US\"},\"languages\":{\"s\":0,\"v\":[\"en-US\"]},\"languagesWritable\":{\"s\":0,\"v\":false},\"mathRandom\":{\"s\":0,\"v\":[513546503,1115019794,533525030,1448770938,1738208986,1424813264]},\"mathResults\":{\"s\":0,\"v\":[1.4470237543681796,691.4686750787736,1.4134993745354596,1.6472311463710958,0.4636476090008061,1.4722194895832204,0.1746721990082397,4.641588833612779,0.873119622676856,11013.232920103323,36315.502674246636,0.6487212707001282,1.9459101490553132,2.302585092994046,0.8450980400142568,2.807354922057604,0.8178819121159085,10.017874927409903,1.4214488238747245,0.6043677771171635,1.9275814160560206e-50]},\"mimeTypePrototypes\":{\"s\":0,\"v\":true},\"monochromeDepth\":{\"s\":0,\"v\":0},\"nanSignByte\":{\"s\":0,\"v\":255},\"navigatorMethodNames\":{\"s\":0,\"v\":[]},\"nodeProcess\":{\"s\":-1,\"v\":null},\"oscpu\":{\"s\":-1,\"v\":null},\"pdfViewerEnabled\":{\"s\":0,\"v\":false},\"platform\":{\"s\":0,\"v\":\"Linux x86_64\"},\"pluginPrototypes\":{\"s\":0,\"v\":true},\"radioFontFamily\":{\"s\":-1,\"v\":null},\"strippedBrowser\":{\"s\":0,\"v\":false},\"timezone\":{\"s\":0,\"v\":\"Europe/Berlin\"},\"touchSupport\":{\"s\":0,\"v\":[0,false,false]},\"userAgent\":{\"s\":0,\"v\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\"},\"vendor\":{\"s\":0,\"v\":\"Google Inc.\"},\"vendorGlobals\":{\"s\":0,\"v\":[]},\"webgl2Limits\":{\"s\":0,\"v\":[8192,16384,8192,8192,8192,32,32,64,16,4096,4096,31,1,1,1,1023,2048,2048,6,6,4,72,65536,14,14,16384,16384,128,128,124,15,1073741823,256,4]},\"webglRenderer\":{\"s\":0,\"v\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\"}},\"sm\":1,\"stealth\":{\"iframe\":false,\"runtime\":false},\"tamper\":{\"fnToString\":true,\"getImageData\":true,\"getParameterWebGL\":true,\"permissionsQuery\":true,\"toDataURL\":true},\"tzo\":0,\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\",\"uaData\":{\"brands\":[\"Chromium/160\",\"HeadlessChrome/160\",\"Not)A;Brand/99\"],\"mobile\":false},\"uaDataPresent\":true,\"urlq\":\"q:/\",\"voices\":null,\"webdriver\":false,\"workerNav\":{\"brands\":\"\",\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\"},\"ws\":3},\"v\":1,\"vp\":[1280,720]}"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "seed": "a4e56ab279c72e0a3616ad0eaf943dc80ba90a35fca17af937d9d1f26aee5d3e",
+     "nonce": "0",
+     "hash": "2243540757740142603"
+    }
+   ],
+   "original": {
+    "success": true,
+    "reason": "",
+    "riskFlags": [
+     "cdp_console_trap",
+     "software_renderer"
+    ]
+   },
+   "verdict": {
+    "valid": true,
+    "reason": "",
+    "riskFlags": [
+     "cdp_console_trap",
+     "software_renderer"
+    ],
+    "blockedBy": [
+     "headless_token",
+     "chrome_object_missing",
+     "worker_mismatch"
+    ]
+   }
+  },
+  {
+   "name": "chromium-stealth-block-1",
+   "browser": "chromium 160.0.8195.19",
+   "stealth": true,
+   "block": true,
+   "nowMs": 1797250852350,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmIjoyLCJuIjoiNTZiMzE2NjYwMjEwZWZhYjQzY2EzOTg1Zjc2ZGFkNWMiLCJleHAiOjE3OTcyNTE0NTEzNDAsImlhdCI6MTc5NzI1MDg1MTM0MCwiZXYiOiJPbl9tN0hBb2EybVlJQkhIZVF1YnZSVXI0OG0zRjRna1JrME1nOVB6MThlUkdWN01lNG42a2VPaEVWbTh0M2lZZU50STRRdGRJZC1KdGtTQ1QtckxJUHVWcWx0d3lFT1pvUzNYVDdnS2hvcjVCLUpzZGhPMmprcEFPZ19fMnBoMlBySFV0NWFrbnlCcUJBZjNaeEtOeXFCa0R1d00tSHdZa2JkeHZCUW5hTFFtV1BieC1DYWhBU291blRBbmw1dXBBU3hNTUJObWF3SUJQLWw3RnJmY0lwNnZZaGJ5d2xkcl83eUJlTC0taEV0eGY1WGEyMUFQR01LajVLemVSY3NlNXdjaUZfdVhXUm5SMU1ia1NZVTZPU1RhaC1Ib2lacWZ3NXJMTnl4QUJQNVJRXzVmbWc5QnVReDdSbDRvUy0wSVRQeDd6a3pzaVlnNzY2TEhrZ3htNlQyRVZSMzdUVjBHclBlQUtGLTl3YmlpVHVQRkVYUmtJbnRheHFvbG5MT1lKVjJtSlBFWXB0M3UxUmRzMUVybC1oWV9QbGt6Nk16Y04yS3Vycnp4OVlKSWJNWjlJQVpLaXhsS0hhc1dMOEdqWEVrRG1JTHl5U2F5QVFrVGZLRVdkQnBIUXJFLWZkRkVhcU1OV1JacjV3ZDhyOGxldzFwOGNSSmxNbkZialRtVDlONWJ5VUNHb3ZQT1BJRnlRVmZwZm5iaEpYekI1ZUxsbGF5aUw3Z056N3VWcmhFM0hkaXNxTUpxM3d1ZVJiQ2oyb3VYUlZ0cnNUT3FfLUE4a0o1WU9GaHNxODZfVDNkU24xSGgxdGFhOW81OHJIS29mQ2k4ZmxhNnJib05ZWG83bnIzRE9CYmc2QlVROHlEcFRlVkRBN2Fsa2swUVZSWmZJT0dGZlBzYjh5WTBYWW5aSmpUa0xYdnN4R1RnMkx4WEFKaTJ2OEJhd1QtMVg0M3BkSXZwQmdTeDdwM1hQOHN4eTRJSWJNOTRVcjBZN2FlX1kzWld4YzJrZTNsWk5FWTFnOUlaQml0RTdsRnI0OERJWi1keEozSE8telBROUhqSSIsInNrIjoiZXhhbXBsZS5jb20ifQ.-m2cZd7WOj3k2ltblPcAU8q3de3A1y-9ifg-sylALFo",
+   "solutions": [
+    {
+     "nonce": "1"
+    },
+    {
+     "instr": {
+      "i": "a7f1d833ade0745a6f4e95d78b492b9c",
+      "state": {
+       "pnvj289qclb2": 926516,
+       "d38lsowtfrcx": 237926,
+       "fuhpj13wa5bj": 192379,
+       "t8hacrgscvzd": 626284
+      },
+      "d": "{\"ag\":[\"cdp_trap\"],\"bh\":null,\"ce\":0,\"el\":970,\"hp\":{\"cdp\":true,\"dm\":false,\"doc\":false,\"ec\":[0,0,0],\"ha\":[],\"nav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"ddg\":false,\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\",\"webdriver\":false}},\"ia\":null,\"p\":{\"activeText\":[\"rgb(255, 0, 0)\",false],\"cv\":[1,2294],\"deviceMemory\":32,\"em\":[160,75],\"eme\":0,\"engine\":{\"hasChrome\":false,\"hasMozInnerScreenX\":false},\"evalLen\":33,\"fm\":1156.97,\"fontWidths\":[1200.88,1156.97,1083.7,1200.88,1156.97,1080.19,1156.97,1156.97,1156.97,1220.84,1370.47,1156.97,1156.97,1156.97,1156.97,1200.88,1156.97],\"glsh\":{\"r\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"t\":\"glsl\"},\"gpu\":{\"a\":\"\",\"f\":false,\"n\":true,\"v\":\"\"},\"hev\":{\"ar\":\"x86\",\"bi\":\"64\",\"fl\":\"Chromium,HeadlessChrome,Not)A;Brand\",\"fv\":\"160.0.8195.19\",\"pv\":\"\"},\"ig\":[],\"isExtended\":false,\"juggler\":null,\"kbd\":null,\"langs\":[1,true],\"lc\":[1215752191,true],\"lies\":[],\"mainNav\":{\"brands\":\"Chromium/160,HeadlessChrome/160,Not)A;Brand/99\",\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\"},\"maxTouchPoints\":0,\"mc\":[1,1],\"mct\":false,\"na\":255,\"nl\":0,\"no\":[],\"oscpu\":\"__undefined\",\"outerWH\":[1280,720],\"pdfViewerEnabled\":false,\"plugins\":{\"length\":0},\"productSub\":\"20030107\",\"screen\":{\"dpr\":1,\"height\":720,\"width\":1280},\"sd\":[],\"sg\":{\"attackGlobals\":{\"s\":0,\"v\":[]},\"automationMarkers\":{\"s\":0,\"v\":[]},\"createElementOverride\":{\"s\":0,\"v\":false},\"cssTrigonometry\":{\"s\":0,\"v\":\"calc(0.512965px)\"},\"deviceMemory\":{\"s\":0,\"v\":32},\"eventIsTrusted\":{\"s\":0,\"v\":false},\"fontList\":{\"s\":0,\"v\":[\"DejaVu Sans\",\"FreeSans\",\"Liberation Sans\",\"Noto Color Emoji\",\"Ubuntu\"]},\"frameWebdriver\":{\"s\":0,\"v\":false},\"getterToStringTrap\":{\"s\":0,\"v\":false},\"hardwareConcurrency\":{\"s\":0,\"v\":24},\"instanceOverrides\":{\"s\":0,\"v\":[]},\"intlLocale\":{\"s\":0,\"v\":\"en-US\"},\"languages\":{\"s\":0,\"v\":[\"en-US\"]},\"languagesWritable\":{\"s\":0,\"v\":false},\"mathRandom\":{\"s\":0,\"v\":[490274404,875808740,1281981621,752311488,1536805911,1325838859]},\"mathResults\":{\"s\":0,\"v\":[1.4470237543681796,691.4686750787736,1.4134993745354596,1.6472311463710958,0.4636476090008061,1.4722194895832204,0.1746721990082397,4.641588833612779,0.873119622676856,11013.232920103323,36315.502674246636,0.6487212707001282,1.9459101490553132,2.302585092994046,0.8450980400142568,2.807354922057604,0.8178819121159085,10.017874927409903,1.4214488238747245,0.6043677771171635,1.9275814160560206e-50]},\"mimeTypePrototypes\":{\"s\":0,\"v\":true},\"monochromeDepth\":{\"s\":0,\"v\":0},\"nanSignByte\":{\"s\":0,\"v\":255},\"navigatorMethodNames\":{\"s\":0,\"v\":[]},\"nodeProcess\":{\"s\":-1,\"v\":null},\"oscpu\":{\"s\":-1,\"v\":null},\"pdfViewerEnabled\":{\"s\":0,\"v\":false},\"platform\":{\"s\":0,\"v\":\"Linux x86_64\"},\"pluginPrototypes\":{\"s\":0,\"v\":true},\"radioFontFamily\":{\"s\":-1,\"v\":null},\"strippedBrowser\":{\"s\":0,\"v\":false},\"timezone\":{\"s\":0,\"v\":\"Europe/Berlin\"},\"touchSupport\":{\"s\":0,\"v\":[0,false,false]},\"userAgent\":{\"s\":0,\"v\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\"},\"vendor\":{\"s\":0,\"v\":\"Google Inc.\"},\"vendorGlobals\":{\"s\":0,\"v\":[]},\"webgl2Limits\":{\"s\":0,\"v\":[8192,16384,8192,8192,8192,32,32,64,16,4096,4096,31,1,1,1,1023,2048,2048,6,6,4,72,65536,14,14,16384,16384,128,128,124,15,1073741823,256,4]},\"webglRenderer\":{\"s\":0,\"v\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\"}},\"sm\":1,\"stealth\":{\"iframe\":false,\"runtime\":false},\"tamper\":{\"fnToString\":true,\"getImageData\":true,\"getParameterWebGL\":true,\"permissionsQuery\":true,\"toDataURL\":true},\"tzo\":0,\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\",\"uaData\":{\"brands\":[\"Chromium/160\",\"HeadlessChrome/160\",\"Not)A;Brand/99\"],\"mobile\":false},\"uaDataPresent\":true,\"urlq\":\"q:/\",\"voices\":null,\"webdriver\":false,\"workerNav\":{\"brands\":\"\",\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)\",\"hc\":24,\"languages\":\"en-US\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36\"},\"ws\":3},\"v\":1,\"vp\":[1280,720]}"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "seed": "c05ec6d41724bf355409b591d9b363c38dfb37a67f260761bb22d29e8d6ebb44",
+     "nonce": "0",
+     "hash": "13580342621090521556"
+    },
+    {
+     "seed": "c05ec6d41724bf355409b591d9b363c38dfb37a67f260761bb22d29e8d6ebb44",
+     "nonce": "1",
+     "hash": "1897486405178327624"
+    }
+   ],
+   "original": {
+    "success": false,
+    "reason": "instr_automated_browser",
+    "riskFlags": []
+   },
+   "verdict": {
+    "valid": false,
+    "reason": "instr_automated_browser",
+    "riskFlags": [],
+    "blockedBy": [
+     "headless_token",
+     "chrome_object_missing",
+     "worker_mismatch"
+    ]
+   }
+  },
+  {
+   "name": "firefox-1",
+   "browser": "firefox 162.0",
+   "stealth": false,
+   "block": false,
+   "nowMs": 1797250854338,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmIjoyLCJuIjoiZWEwZmI5ODBmNmQ0ZDQ3MWYwMzExNjQ1NGM3MGU2MDEiLCJleHAiOjE3OTcyNTE0NTI2OTksImlhdCI6MTc5NzI1MDg1MjY5OSwiZXYiOiJhT2x3VHRyUWd2cFNNTkF0bG0yWE9qMXYwT3BJUXVJLWhfSGtRTkpzWC1EUVBsUDlwZUxBQWozS0tZTXpaZUlCWEhmQTNNdnBUZ1FMdm43T0xNQU92TWV2Rndjb0pCU1pDUi12UlptbFI5Z3BtSUtnQXA5RXBfcmZrZHpUVU5VV3k1NHUxVC1iVG9HRldjaVNWM0pOa3JNaTctYWM4ODRuZFVvN0NnOWdWZUs4bjZWM1d0OGthdF96Wi14LUtmRFllSkhSQlNhZlFBWUEwa2xXQWV3WGwxV2xRMXJMMURxMGxFbzJ3MEN1MWh1dmJldzRyVVRfVmQxSHFJTjR5RklRZHBnZVkxaTlYWGJVYjB5d0dLS3hITDVzQko1c29RR2tOdlJYaWljVXNaTXJmWVFsbXg1VFA3SURGZlR3ZWNVNjM3eXVkWHlLd0tKS3hpeXhXYXp3QUZsTVlmRTJNcmRMaTZfamV6b3lRbXhGb0g1ZlY5M0lOWl9Yc1d5NnZWUkJ4WUh5SUVIQXJNejByRUlYZlhjVUp0Zk1abGpIM3RIMW16ZW5QLVkyRDE0YV9tbnJuTXdYMXZzVF83SzVjdGxJa3pwY1h4cEk2TjEtWWJoVUtZNzZxa1FvNnVKSmVoN3BUWkFCTnlLcXFkSDF1NEtUVTVaS3FLdFpfc0xKWk1KNlFRZXZ5LWJkTjdyc2lrdVVLUWYwc2sza0p1UlhEc3NLV1YzNE1QTmRzc1FPMFVsZjdQZFpMZEN5VU9tZFh4X29IdE1STTNmOFVmWlRSOG55QThkUTVUUWRIWEJkMFByRktJRENBeUNSZU5lTkJZZl9hUks2TDhVYkNldmt6UzhsUi0xeEt1dEc0VDQ3czBob1RfenY2VWdEUExYdkg4NzlZdnVFT0duT1pGeWVzN2tMOEljZVYweERDSU9yQjZmQW8ySDRvRmZfNGpJZURWYm0tRFRGLTVwbFZqVHFLU2ExLXl5N29sRGxMTURSNjNjcmNYV3J3N2U1Y3VFY3F2dkVvTFh4bzVTM25CTWRCS2c5LTNHQkVwd0JtN0hjIiwic2siOiJleGFtcGxlLmNvbSJ9.80gR8OlMlQni1PrZIbbLdX4i4yzlqzZN_lxwNfKdpVM",
+   "solutions": [
+    {
+     "nonce": "33"
+    },
+    {
+     "instr": {
+      "i": "98b18bdfe1d989a9fef4be9463da3e38",
+      "state": {
+       "hww1hpgwk8f9": 784488,
+       "rc51sid7ex7a": 802687,
+       "hw40oktdlo17": 505912,
+       "u3g44xpr8oyw": 409908
+      },
+      "d": "{\"ag\":[],\"bh\":null,\"ce\":0,\"el\":1014,\"hp\":{\"cdp\":false,\"dm\":false,\"doc\":false,\"ec\":[0,0,0],\"ha\":[],\"nav\":{\"brands\":null,\"ddg\":false,\"hc\":24,\"languages\":\"en-US,en\",\"platform\":\"Linux x86_64\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\",\"webdriver\":true}},\"ia\":null,\"p\":{\"activeText\":[\"rgb(238, 0, 0)\",false],\"cv\":[1,1954],\"em\":[160,77],\"eme\":0,\"engine\":{\"hasChrome\":false,\"hasMozInnerScreenX\":true},\"evalLen\":37,\"fm\":1378.3,\"fontWidths\":[1370.38,1378.3,1083.75,1200.93,1158.2,1080,1378.3,1378.3,1378.3,1220.8,1370.38,1378.3,1378.3,1378.3,1378.3,1200.93,1378.3],\"glsh\":{\"r\":\"llvmpipe, or similar\",\"t\":\"glsl\"},\"gpu\":null,\"hev\":null,\"ig\":null,\"isExtended\":null,\"juggler\":true,\"kbd\":null,\"langs\":[2,true],\"lc\":null,\"lies\":[],\"mainNav\":{\"brands\":null,\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"llvmpipe, or similar\",\"hc\":24,\"languages\":\"en-US,en\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\"},\"maxTouchPoints\":0,\"mc\":[1,1],\"mct\":false,\"na\":255,\"nl\":0,\"no\":[],\"oscpu\":\"Linux x86_64\",\"outerWH\":[1280,806],\"pdfViewerEnabled\":false,\"plugins\":{\"length\":0},\"productSub\":\"20100101\",\"screen\":{\"dpr\":1,\"height\":768,\"width\":1366},\"sd\":[],\"sg\":{\"attackGlobals\":{\"s\":0,\"v\":[]},\"automationMarkers\":{\"s\":0,\"v\":[]},\"createElementOverride\":{\"s\":0,\"v\":false},\"cssTrigonometry\":{\"s\":0,\"v\":\"calc(-0.621902px)\"},\"deviceMemory\":{\"s\":-1,\"v\":null},\"eventIsTrusted\":{\"s\":0,\"v\":false},\"fontList\":{\"s\":0,\"v\":[\"DejaVu Sans\",\"FreeSans\",\"Liberation Sans\",\"Noto Color Emoji\",\"Ubuntu\"]},\"frameWebdriver\":{\"s\":0,\"v\":true},\"getterToStringTrap\":{\"s\":0,\"v\":false},\"hardwareConcurrency\":{\"s\":0,\"v\":24},\"instanceOverrides\":{\"s\":0,\"v\":[]},\"intlLocale\":{\"s\":0,\"v\":\"en-US\"},\"languages\":{\"s\":0,\"v\":[\"en-US\",\"en\"]},\"languagesWritable\":{\"s\":0,\"v\":false},\"mathRandom\":{\"s\":0,\"v\":[548470390,1482679488,1275567356,1399584265,25318866,845402098]},\"mathResults\":{\"s\":0,\"v\":[1.4470237543681796,691.4686750787736,1.4134993745354596,1.6472311463710958,0.4636476090008061,1.4722194895832204,0.17467219900823971,4.641588833612779,0.873119622676856,11013.232920103324,36315.502674246636,0.6487212707001282,1.9459101490553132,2.302585092994046,0.8450980400142568,2.807354922057604,0.8178819121159085,10.017874927409903,1.4214488238747245,0.6043677771171636,1.9275814160560206e-50]},\"mimeTypePrototypes\":{\"s\":0,\"v\":true},\"monochromeDepth\":{\"s\":0,\"v\":0},\"nanSignByte\":{\"s\":0,\"v\":255},\"navigatorMethodNames\":{\"s\":0,\"v\":[]},\"nodeProcess\":{\"s\":-1,\"v\":null},\"oscpu\":{\"s\":0,\"v\":\"Linux x86_64\"},\"pdfViewerEnabled\":{\"s\":0,\"v\":false},\"platform\":{\"s\":0,\"v\":\"Linux x86_64\"},\"pluginPrototypes\":{\"s\":0,\"v\":true},\"radioFontFamily\":{\"s\":0,\"v\":\"sans-serif\"},\"strippedBrowser\":{\"s\":0,\"v\":false},\"timezone\":{\"s\":0,\"v\":\"Europe/Berlin\"},\"touchSupport\":{\"s\":0,\"v\":[0,false,false]},\"userAgent\":{\"s\":0,\"v\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\"},\"vendor\":{\"s\":0,\"v\":\"\"},\"vendorGlobals\":{\"s\":0,\"v\":[]},\"webgl2Limits\":{\"s\":0,\"v\":[16384,16384,16384,16384,16384,32,32,160,16,4096,4096,32,1,1,1,256,2048,2048,8,8,8,120,65536,15,15,16384,16384,128,128,128,16,4294967295,16,4]},\"webglRenderer\":{\"s\":0,\"v\":\"llvmpipe, or similar\"}},\"sm\":1,\"stealth\":{\"iframe\":false,\"runtime\":false},\"tamper\":{\"fnToString\":true,\"getImageData\":true,\"getParameterWebGL\":true,\"permissionsQuery\":true,\"toDataURL\":true},\"tzo\":0,\"ua\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\",\"uaData\":null,\"uaDataPresent\":false,\"urlq\":\"q:/\",\"voices\":null,\"webdriver\":true,\"workerNav\":{\"brands\":null,\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"llvmpipe, or similar\",\"hc\":24,\"languages\":\"en-US,en\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\"},\"ws\":3},\"v\":1,\"vp\":[1280,720]}"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "0",
+     "hash": "8414842037700279860"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "1",
+     "hash": "18349343393769708465"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "2",
+     "hash": "15321511725553775547"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "3",
+     "hash": "2947499093421457485"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "4",
+     "hash": "16940415187092810203"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "5",
+     "hash": "6404379197510710323"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "6",
+     "hash": "11539288607041119589"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "7",
+     "hash": "8431919425922344980"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "8",
+     "hash": "16371145191927995799"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "9",
+     "hash": "13213724110990048362"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "10",
+     "hash": "11909231100854363439"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "11",
+     "hash": "13782878561426634503"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "12",
+     "hash": "9811613738835604485"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "13",
+     "hash": "5046055689795143338"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "14",
+     "hash": "10437500260921993244"
+    },
+    {
+     "seed": "d72c5628af0aef3f2be772d55b3b75d839c8b6576b93ffdb7143ed72ff07a8ee",
+     "nonce": "15",
+     "hash": "14068438447107169381"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "16",
+     "hash": "13734412365715876651"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "17",
+     "hash": "13643468166020168641"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "18",
+     "hash": "7959031830287584768"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "19",
+     "hash": "10195116366877085504"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "20",
+     "hash": "12599473825642499474"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "21",
+     "hash": "2927653181842631047"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "22",
+     "hash": "14516640111797966756"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "23",
+     "hash": "6070257356368725708"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "24",
+     "hash": "7223775064022546453"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "25",
+     "hash": "15767793261704864421"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "26",
+     "hash": "10216482560604057269"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "27",
+     "hash": "18130362934703657324"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "28",
+     "hash": "5466763395554536405"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "29",
+     "hash": "11280763426706104409"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "30",
+     "hash": "8760216785421429258"
+    },
+    {
+     "seed": "7b6be037e387a6e13cd6a7aa3716ebdbb98c301c07d826990a323dbc729ddf44",
+     "nonce": "31",
+     "hash": "6669768817931869327"
+    },
+    {
+     "seed": "2ba3e65f3472c82dcbc63ef082f532e482dd3923dec874dab5d333e81a08abfe",
+     "nonce": "32",
+     "hash": "12389853306921802669"
+    },
+    {
+     "seed": "2ba3e65f3472c82dcbc63ef082f532e482dd3923dec874dab5d333e81a08abfe",
+     "nonce": "33",
+     "hash": "511897163056617556"
+    }
+   ],
+   "original": {
+    "success": true,
+    "reason": "",
+    "riskFlags": [
+     "software_renderer"
+    ]
+   },
+   "verdict": {
+    "valid": true,
+    "reason": "",
+    "riskFlags": [
+     "software_renderer"
+    ],
+    "blockedBy": [
+     "webdriver_true",
+     "juggler_package",
+     "signals_bot"
+    ]
+   }
+  },
+  {
+   "name": "firefox-2",
+   "browser": "firefox 162.0",
+   "stealth": false,
+   "block": false,
+   "nowMs": 1797250855507,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmIjoyLCJuIjoiMjViMGY3YWM3OGNiNTUzOWI4MmNhOWZmODE5ZjY2YTQiLCJleHAiOjE3OTcyNTE0NTQzNDAsImlhdCI6MTc5NzI1MDg1NDM0MCwiZXYiOiJNaWN1YmRBbzJqNUtZa2xYUk1pazlmYkxaOWZKZDdwQzA0X3lFMmVscU9yeWR3UEdWZ3N4MHNlQ2EzWjNFdXdFNTFtLW9hZ0U4a2lxMmFRelQydWtWRzF5a3BXS0pfSGwybUdaQl9fRmRQODdmS2JnWEFqYUFFZEd4MnNkckxDU2dnOXhiSmpiNUNFVDBVMGRzVUdtalE4Q1BMUF9uSFY4NGp1SWJsNW04WW1lcElkMTZrdFFzVDNrLTFBZDZTX01XRjFwUDl4WEFjSzg3cFl5NE1QdV9wcFc0LVRFeGNaWktXN3RmQ0oycXh4aWdiMWkyUFB5MUwzc3hQc1RfZjd3alNaU0duWk1nSjZja3ZtdnlCZlNLUjZRT3lQeXRFa1FDSndNcWpuTzY5N3RreEZ1bkFjNjNLcnRyWUVJeXJKd3NkLUlDNGpHQlRROElrMjdrd3J3UkhzZjIya3RRR1RPaUlpTWZGTjlYVWVFOXJLX3p2R1RPTng3REs4Mk0tcVJWN0psazJqNjhNdnFZNDlkd3FsZXNQMUpUOVB5V0pqbWhRLU9ycWo1SmxWUFpKaHZxVl9xUVdEemJUTlpRLTkxNEw0RjBDSTVYRVlkeUlFWnoyRGJuNVoyMUp2WlRqclozRWpoVVFaTGQtLWdjNy1jbF9Va2VycDJHNk5XaTlZSEU2Wmx6c0ROU204VGxwSGhPYjBobjQ3QjdkVWMwTHFjdW1EM3BLVkZianl4RGVDM3NwTXREUHc3dEg1elF6OC15eDYxX1hQZEJoUG8xWWNLdlpyalZzTTVQMzZSQXJobjdvNExIRE9wV0kweXV3NDZWamM1aFVqLVpibXJIVFlXMkdaUTVoUFRRVkVjMnUwZDJ0dk1qazBua3VDWE85dE5XQkJ3X2FNWDVkd3RaWF9fOE1WR3RZUEJ3ejIyVExDYW9PZzhiS1doS1BQNlJFV2VwQWN2MWtiNkNhOVVLZzRyUnRJYVBVdUtQLXh5VXlfX2drSlc0cDBJbmptSnNBZE82a0xSZUpmcElEUklHVWVNam5Lb2VEN3N1V1MxZnciLCJzayI6ImV4YW1wbGUuY29tIn0.qgXsrvYA_JpZi_tfsn2ZJR2DxaJ2eLL_9PZy23v68qI",
+   "solutions": [
+    {
+     "nonce": "9"
+    },
+    {
+     "instr": {
+      "i": "7d0a313ff70cbb70332a88375c0eb84c",
+      "state": {
+       "opvewn6yqzs9": 954920,
+       "kok1a44z1xwk": 151968,
+       "x9uzs7x9fuop": 510791,
+       "tzp83c0z2t15": 652675
+      },
+      "d": "{\"ag\":[],\"bh\":null,\"ce\":0,\"el\":1002,\"hp\":{\"cdp\":false,\"dm\":false,\"doc\":false,\"ec\":[0,0,0],\"ha\":[],\"nav\":{\"brands\":null,\"ddg\":false,\"hc\":24,\"languages\":\"en-US,en\",\"platform\":\"Linux x86_64\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\",\"webdriver\":true}},\"ia\":null,\"p\":{\"activeText\":[\"rgb(238, 0, 0)\",false],\"cv\":[1,1894],\"em\":[160,77],\"eme\":0,\"engine\":{\"hasChrome\":false,\"hasMozInnerScreenX\":true},\"evalLen\":37,\"fm\":1378.3,\"fontWidths\":[1370.38,1378.3,1083.75,1200.93,1158.2,1080,1378.3,1378.3,1378.3,1220.8,1370.38,1378.3,1378.3,1378.3,1378.3,1200.93,1378.3],\"glsh\":{\"r\":\"llvmpipe, or similar\",\"t\":\"glsl\"},\"gpu\":null,\"hev\":null,\"ig\":null,\"isExtended\":null,\"juggler\":true,\"kbd\":null,\"langs\":[2,true],\"lc\":null,\"lies\":[],\"mainNav\":{\"brands\":null,\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"llvmpipe, or similar\",\"hc\":24,\"languages\":\"en-US,en\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\"},\"maxTouchPoints\":0,\"mc\":[1,1],\"mct\":false,\"na\":255,\"nl\":0,\"no\":[],\"oscpu\":\"Linux x86_64\",\"outerWH\":[1280,806],\"pdfViewerEnabled\":false,\"plugins\":{\"length\":0},\"productSub\":\"20100101\",\"screen\":{\"dpr\":1,\"height\":768,\"width\":1366},\"sd\":[],\"sg\":{\"attackGlobals\":{\"s\":0,\"v\":[]},\"automationMarkers\":{\"s\":0,\"v\":[]},\"createElementOverride\":{\"s\":0,\"v\":false},\"cssTrigonometry\":{\"s\":0,\"v\":\"calc(-0.621902px)\"},\"deviceMemory\":{\"s\":-1,\"v\":null},\"eventIsTrusted\":{\"s\":0,\"v\":false},\"fontList\":{\"s\":0,\"v\":[\"DejaVu Sans\",\"FreeSans\",\"Liberation Sans\",\"Noto Color Emoji\",\"Ubuntu\"]},\"frameWebdriver\":{\"s\":0,\"v\":true},\"getterToStringTrap\":{\"s\":0,\"v\":false},\"hardwareConcurrency\":{\"s\":0,\"v\":24},\"instanceOverrides\":{\"s\":0,\"v\":[]},\"intlLocale\":{\"s\":0,\"v\":\"en-US\"},\"languages\":{\"s\":0,\"v\":[\"en-US\",\"en\"]},\"languagesWritable\":{\"s\":0,\"v\":false},\"mathRandom\":{\"s\":0,\"v\":[1262843297,1951779920,1571791452,24446285,2050472160,1628544345]},\"mathResults\":{\"s\":0,\"v\":[1.4470237543681796,691.4686750787736,1.4134993745354596,1.6472311463710958,0.4636476090008061,1.4722194895832204,0.17467219900823971,4.641588833612779,0.873119622676856,11013.232920103324,36315.502674246636,0.6487212707001282,1.9459101490553132,2.302585092994046,0.8450980400142568,2.807354922057604,0.8178819121159085,10.017874927409903,1.4214488238747245,0.6043677771171636,1.9275814160560206e-50]},\"mimeTypePrototypes\":{\"s\":0,\"v\":true},\"monochromeDepth\":{\"s\":0,\"v\":0},\"nanSignByte\":{\"s\":0,\"v\":255},\"navigatorMethodNames\":{\"s\":0,\"v\":[]},\"nodeProcess\":{\"s\":-1,\"v\":null},\"oscpu\":{\"s\":0,\"v\":\"Linux x86_64\"},\"pdfViewerEnabled\":{\"s\":0,\"v\":false},\"platform\":{\"s\":0,\"v\":\"Linux x86_64\"},\"pluginPrototypes\":{\"s\":0,\"v\":true},\"radioFontFamily\":{\"s\":0,\"v\":\"sans-serif\"},\"strippedBrowser\":{\"s\":0,\"v\":false},\"timezone\":{\"s\":0,\"v\":\"Europe/Berlin\"},\"touchSupport\":{\"s\":0,\"v\":[0,false,false]},\"userAgent\":{\"s\":0,\"v\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\"},\"vendor\":{\"s\":0,\"v\":\"\"},\"vendorGlobals\":{\"s\":0,\"v\":[]},\"webgl2Limits\":{\"s\":0,\"v\":[16384,16384,16384,16384,16384,32,32,160,16,4096,4096,32,1,1,1,256,2048,2048,8,8,8,120,65536,15,15,16384,16384,128,128,128,16,4294967295,16,4]},\"webglRenderer\":{\"s\":0,\"v\":\"llvmpipe, or similar\"}},\"sm\":1,\"stealth\":{\"iframe\":false,\"runtime\":false},\"tamper\":{\"fnToString\":true,\"getImageData\":true,\"getParameterWebGL\":true,\"permissionsQuery\":true,\"toDataURL\":true},\"tzo\":0,\"ua\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\",\"uaData\":null,\"uaDataPresent\":false,\"urlq\":\"q:/\",\"voices\":null,\"webdriver\":true,\"workerNav\":{\"brands\":null,\"brave\":false,\"cn\":1,\"ddg\":false,\"gl\":\"llvmpipe, or similar\",\"hc\":24,\"languages\":\"en-US,en\",\"platform\":\"Linux x86_64\",\"tz\":\"Europe/Berlin\",\"ua\":\"Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0\"},\"ws\":3},\"v\":1,\"vp\":[1280,720]}"
+     }
+    }
+   ],
+   "hashes": [
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "0",
+     "hash": "8181135549820503425"
+    },
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "1",
+     "hash": "17538693063104082505"
+    },
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "2",
+     "hash": "15914988363448710893"
+    },
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "3",
+     "hash": "8211689618104387738"
+    },
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "4",
+     "hash": "6351954580271315744"
+    },
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "5",
+     "hash": "7567538166960810023"
+    },
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "6",
+     "hash": "14055312504522374714"
+    },
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "7",
+     "hash": "12467057449029588098"
+    },
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "8",
+     "hash": "2910730682342741694"
+    },
+    {
+     "seed": "9f4b9f34f99d1fb8ecd52dd1a1049a746d15e2b62961b842556cc676f5faafb4",
+     "nonce": "9",
+     "hash": "323681784507859445"
+    }
+   ],
+   "original": {
+    "success": true,
+    "reason": "",
+    "riskFlags": [
+     "software_renderer"
+    ]
+   },
+   "verdict": {
+    "valid": true,
+    "reason": "",
+    "riskFlags": [
+     "software_renderer"
+    ],
+    "blockedBy": [
+     "webdriver_true",
+     "juggler_package",
+     "signals_bot"
+    ]
+   }
+  },
+  {
+   "name": "firefox-block-1",
+   "browser": "firefox 162.0",
+   "stealth": false,
+   "block": true,
+   "nowMs": 1797250855673,
+   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJmIjoyLCJuIjoiMWU2NTdkOWE4Nzg2NDQwYzg2MWIzNzgyNDdhYzc1OGIiLCJleHAiOjE3OTcyNTE0NTU1MDgsImlhdCI6MTc5NzI1MDg1NTUwOCwiZXYiOiJEVTlkUlpFb1VLTXQtWG9PUEJ1ejhhMGZiZjdhTHRjaTdkWkVrTE5FZU5Tb2VyWFNPZkJfYllGczBSc3BXVFVvcURlYUo2Q2lXR09pNlVBMkwwY09NZ05jSEV4MmJiTzliQjBFN2lBZ2Q4cjNia3M2d1p0UmN4Q2JVcjhfNUI0Z0VFQlMxUUlZWkdHVHdTNDVWYTJFNTBKdG9yQWxjNGxuS2l2V1laRGJINWpmSW9Zd1FxeHZUQVg2QzI1NXlxbm5tTm14Nkc1NUROZjhaeW8yamZMSG1oak5vSm00QzhoNGYxUHNBZnpWbjdDSXlfd3FJV041cmRMSzZXRlZzcGxTekNGSG10M3Jsa1NUMzZTU3gwY0d4cjlJY2E2UHJFQUNQS2lBUmwtZTFXcXdRRDk4R2xISnc3RzdfbUVDRHM5ZUNuMi01MXNJeTd5SE1tZldqWmpxYjhNdjRxN1VKY1pRZmVNck5VTWotWE5yLTNlYzVNcjFWZ2ZkdzN1dnZKemluRjdKTzBtc2ZxOXhxWC1aQUJKQ2FaMDRWajNnMF9hOXp0dEEwYmxkd1JrYmY4UnV5WWswWXlLQjNGZmpGVEdVaWtiTEh4NnJBdUJFbjFSYi01MmdFckFycmkxQm9lN3ZhaE9VeGlTbS1RRnlDWktHamNjQTcyUkFzaUdCYktwTl9qWjA1S1ZwN2ZpYVNmdU5kSjdMM3ZnUmhJbUxoczNjazloNU5vTUJ0ZWg3RFFUX1dtWnhfUjBPYm1aanVHbHUweGVETkVOR1RZTDlsZFpycjkwWFNnTjFnNVRfSG9hVDRoeUVBLW1lTEhaX2RzU2cyN1VkdWJVX19ZVC1xdkZudXVteTRkdG5TSUduS01zVEdYTXhEWkVCV1JWTWxsanNYcFZFNzZqdDVqX1MtX2N6M2tiWjNMRk1rZHN3OFBwOUNOY0F1c3c4cnVwd0VrQ05Dc2FKMG44c2pzM3NCaDR1NXEwUzducWNKNC1rZDVBSnBzOFEtSjkzandyU2NER1VIMkZOampsbUZRZXA4cXNpc2hKei1yMW12Ml9QIiwic2siOiJleGFtcGxlLmNvbSJ9.IDgQ4MPSA1Iw6LRXmb2Az56UzRzx1RdysO8jut-VIu0",
+   "solutions": [
+    {
+     "nonce": "7"
+    },
+    {
+     "blocked": true
+    }
+   ],
+   "hashes": [
+    {
+     "seed": "850918f175fbd49fca0150f03f62dd8cdbd7ba9b53ff3592b8052fd6a210fc72",
+     "nonce": "0",
+     "hash": "14277674231777615389"
+    },
+    {
+     "seed": "850918f175fbd49fca0150f03f62dd8cdbd7ba9b53ff3592b8052fd6a210fc72",
+     "nonce": "1",
+     "hash": "7401409227271831950"
+    },
+    {
+     "seed": "850918f175fbd49fca0150f03f62dd8cdbd7ba9b53ff3592b8052fd6a210fc72",
+     "nonce": "2",
+     "hash": "16913319519086521279"
+    },
+    {
+     "seed": "850918f175fbd49fca0150f03f62dd8cdbd7ba9b53ff3592b8052fd6a210fc72",
+     "nonce": "3",
+     "hash": "2988385399234574573"
+    },
+    {
+     "seed": "850918f175fbd49fca0150f03f62dd8cdbd7ba9b53ff3592b8052fd6a210fc72",
+     "nonce": "4",
+     "hash": "5828333794129666006"
+    },
+    {
+     "seed": "850918f175fbd49fca0150f03f62dd8cdbd7ba9b53ff3592b8052fd6a210fc72",
+     "nonce": "5",
+     "hash": "14553976423367720796"
+    },
+    {
+     "seed": "850918f175fbd49fca0150f03f62dd8cdbd7ba9b53ff3592b8052fd6a210fc72",
+     "nonce": "6",
+     "hash": "18299033781233491535"
+    },
+    {
+     "seed": "850918f175fbd49fca0150f03f62dd8cdbd7ba9b53ff3592b8052fd6a210fc72",
+     "nonce": "7",
+     "hash": "831838840805742673"
+    }
+   ],
+   "original": {
+    "success": false,
+    "reason": "instr_automated_browser",
+    "riskFlags": []
+   },
+   "verdict": null
+  }
+ ]
+}

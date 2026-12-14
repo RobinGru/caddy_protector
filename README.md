@@ -5,7 +5,7 @@
 [![Go-Referenz](https://pkg.go.dev/badge/github.com/RobinGru/caddy_protector/v2.svg)](https://pkg.go.dev/github.com/RobinGru/caddy_protector/v2)
 [![Lizenz](https://img.shields.io/github/license/RobinGru/caddy_protector)](LICENSE)
 
-`caddy_protector` ist ein HTTP-Modul für Caddy. Es prüft Browser mit einem eingebauten, selbst gehosteten Proof-of-Work-CAPTCHA (HashWX, kompatibel zum Wire-Format von [Cap](https://trycap.dev/)) und setzt nach erfolgreicher Prüfung ein signiertes, an den User-Agent gebundenes Freigabe-Cookie. Es ist kein externer Cap-Dienst nötig. Zusätzlich unterstützt das Modul Anfrageregeln sowie IP- und Länderlisten.
+`caddy_protector` ist ein HTTP-Modul für Caddy. Es prüft Browser mit einem eingebauten, selbst gehosteten Proof-of-Work-CAPTCHA (HashWX und Browser-Instrumentation, kompatibel zum Wire-Format von [Cap](https://trycap.dev/)) und setzt nach erfolgreicher Prüfung ein signiertes, an den User-Agent gebundenes Freigabe-Cookie. Es ist kein externer Cap-Dienst nötig. Zusätzlich unterstützt das Modul Anfrageregeln sowie IP- und Länderlisten.
 
 Der Browser benötigt JavaScript, WebAssembly und Module-Worker; einen Fallback gibt es nicht. Das Modul erschwert automatisierte Zugriffe, ersetzt aber weder Authentifizierung und Autorisierung noch allgemeine Ratenbegrenzung oder eine Web Application Firewall.
 

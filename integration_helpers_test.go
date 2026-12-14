@@ -11,6 +11,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +22,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/caddyserver/caddy/v2"
+	"go.uber.org/zap/zaptest"
 
 	"github.com/RobinGru/caddy_protector/v2/internal/capcore"
 	"github.com/RobinGru/caddy_protector/v2/internal/gate/gatetest"
@@ -254,4 +259,58 @@ func solveAndRedeem(t *testing.T, client *http.Client, baseURL string, config ch
 		t.Fatalf("solve challenge: %v", err)
 	}
 	return postIntegrationJSON(t, client, baseURL+config.Endpoint+"redeem", gatetest.RedeemBody(challenge.Token, solutions, config.State))
+}
+
+// mintIntegrationCookie obtains a valid allow cookie for baseURL without the
+// browser script: an in-process protector with the same secret (instrumentation
+// off) runs the redeem, and its cookie goes into the client's jar.
+func mintIntegrationCookie(t *testing.T, client *http.Client, baseURL string) {
+	t.Helper()
+	bb := &CaddyProtector{
+		AllowFor: caddy.Duration(defaultAllowFor), EndpointPrefix: defaultEndpointPrefix,
+		Secret: "integration-secret-0123456789abcdef", Difficulty: 40,
+		ChallengeRateLimit:         defaultChallengeRateLimit,
+		CookieMaxRequestsPerMinute: defaultCookieMaxRequestsPerMinute, CookieMaxIPs: defaultCookieMaxIPs,
+		CookieName: defaultCookieName, CookiePath: "/", CookieSecure: boolPtr(false),
+		CookieHTTPOnly: boolPtr(true), CookieSameSite: "Lax",
+		testNoInstrumentation: true, logger: zaptest.NewLogger(t),
+	}
+	if err := bb.Validate(); err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	if err := bb.buildGate(zeroHasher{}); err != nil {
+		t.Fatalf("buildGate: %v", err)
+	}
+	t.Cleanup(func() { _ = bb.Cleanup() })
+	target, err := url.Parse(baseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	post := func(name string, body []byte) *httptest.ResponseRecorder {
+		req := newChallengeRequest(http.MethodPost, baseURL+bb.EndpointPrefix+name, "127.0.0.1", "Go-http-client/1.1")
+		req.Body = io.NopCloser(bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		if err := bb.ServeHTTP(rr, req, nil); err != nil {
+			t.Fatal(err)
+		}
+		return rr
+	}
+	var ch capcore.Challenge
+	if err := json.Unmarshal(post("challenge", []byte(`{}`)).Body.Bytes(), &ch); err != nil {
+		t.Fatal(err)
+	}
+	sols, err := gatetest.Solve(t.Context(), zeroHasher{}, ch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := bb.gate.NewReturnState("/protected")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := post("redeem", gatetest.RedeemBody(ch.Token, sols, state))
+	if rr.Code != http.StatusOK || len(rr.Result().Cookies()) == 0 {
+		t.Fatalf("in-process redeem = %d %s", rr.Code, rr.Body)
+	}
+	client.Jar.SetCookies(target, rr.Result().Cookies())
 }

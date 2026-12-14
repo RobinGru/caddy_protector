@@ -1,6 +1,7 @@
 package caddyprotector
 
 import (
+	"encoding/json"
 	"math"
 	"strconv"
 	"strings"
@@ -259,5 +260,37 @@ func TestParseMinutesDurationRejectsOverflow(t *testing.T) {
 		if _, err := parseMinutesDuration(strconv.FormatInt(minutes, 10) + "m"); err == nil {
 			t.Fatalf("zu große Minutendauer %d wurde akzeptiert", minutes)
 		}
+	}
+}
+
+func TestBlockAutomatedBrowsersDirective(t *testing.T) {
+	tests := []struct {
+		input string
+		want  bool
+		bad   bool
+	}{
+		{"caddy_protector {\n\tblock_automated_browsers\n}\n", true, false},
+		{"caddy_protector {\n\tblock_automated_browsers true\n}\n", true, false},
+		{"caddy_protector {\n\tblock_automated_browsers false\n}\n", false, false},
+		{"caddy_protector {\n\t}\n", false, false},
+		{"caddy_protector {\n\tblock_automated_browsers maybe\n}\n", false, true},
+		{"caddy_protector {\n\tblock_automated_browsers true false\n}\n", false, true},
+	}
+	for _, tt := range tests {
+		var bb CaddyProtector
+		err := bb.UnmarshalCaddyfile(caddyfile.NewTestDispenser(tt.input))
+		if tt.bad {
+			if err == nil {
+				t.Fatalf("%q: expected error", tt.input)
+			}
+			continue
+		}
+		if err != nil || bb.BlockAutomatedBrowsers != tt.want {
+			t.Fatalf("%q: got %v, err %v", tt.input, bb.BlockAutomatedBrowsers, err)
+		}
+	}
+	var bb CaddyProtector
+	if err := json.Unmarshal([]byte(`{"block_automated_browsers":true}`), &bb); err != nil || !bb.BlockAutomatedBrowsers {
+		t.Fatalf("JSON: %v %v", bb.BlockAutomatedBrowsers, err)
 	}
 }

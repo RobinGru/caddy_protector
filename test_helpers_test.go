@@ -78,6 +78,13 @@ const testSecret = "0123456789abcdef0123456789abcdef-test"
 
 func newTestProtector(t *testing.T) *CaddyProtector {
 	t.Helper()
+	return newTestProtectorInstr(t, false)
+}
+
+// newTestProtectorInstr builds a protector; instrumentation stays off unless
+// requested (flow tests solve hashwx in Go and cannot run the browser script).
+func newTestProtectorInstr(t *testing.T, instrumentation bool) *CaddyProtector {
+	t.Helper()
 	bb := &CaddyProtector{
 		AllowFor:                   caddy.Duration(defaultAllowFor),
 		EndpointPrefix:             defaultEndpointPrefix,
@@ -92,6 +99,7 @@ func newTestProtector(t *testing.T) *CaddyProtector {
 		CookieHTTPOnly:             boolPtr(true),
 		CookieSameSite:             "Lax",
 		logger:                     zaptest.NewLogger(t),
+		testNoInstrumentation:      !instrumentation,
 	}
 	if err := bb.Validate(); err != nil {
 		t.Fatalf("Validate() error = %v", err)

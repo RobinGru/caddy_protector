@@ -17,8 +17,9 @@ import (
 )
 
 // maxRedeemBodyBytes bounds challenge/redeem request bodies (a format-2
-// token with 64 entries is about 15 KiB).
-const maxRedeemBodyBytes = 64 << 10
+// token with 64 entries is about 15 KiB; the instrumentation payload "d" is up
+// to 65536 UTF-16 units, i.e. up to about 192 KiB UTF-8).
+const maxRedeemBodyBytes = 256 << 10
 
 type apiError struct {
 	Success bool   `json:"success"`
@@ -66,6 +67,35 @@ var redeemOutcomes = map[string]redeemOutcome{
 	capcore.ReasonAlreadyRedeemed:  {http.StatusConflict, true},
 	capcore.ReasonNonceStoreFull:   {http.StatusServiceUnavailable, true},
 	capcore.ReasonInternal:         {http.StatusServiceUnavailable, true},
+
+	// Instrumentation: technical failures are retryable (410, fresh
+	// challenge); every other instr_* reason is a deliberate rejection (403).
+	capcore.ReasonInstrTimeout: {http.StatusGone, true},
+	"instr_stale":              {http.StatusGone, true},
+
+	capcore.ReasonInstrMissing:          {http.StatusForbidden, false},
+	capcore.ReasonInstrCorrupted:        {http.StatusForbidden, false},
+	capcore.ReasonInstrExpired:          {http.StatusForbidden, false},
+	capcore.ReasonInstrFailed:           {http.StatusForbidden, false},
+	capcore.ReasonInstrCSPBlocked:       {http.StatusForbidden, false},
+	capcore.ReasonInstrNativesTampered:  {http.StatusForbidden, false},
+	capcore.ReasonInstrEnvFailed:        {http.StatusForbidden, false},
+	capcore.ReasonInstrScriptFailed:     {http.StatusForbidden, false},
+	capcore.ReasonInstrAutomatedBrowser: {http.StatusForbidden, false},
+	"failed_challenge":                  {http.StatusForbidden, false},
+	"instr_oversized":                   {http.StatusForbidden, false},
+	"instr_host_unreachable":            {http.StatusForbidden, false},
+	"instr_isolated":                    {http.StatusForbidden, false},
+	"instr_widget_outdated":             {http.StatusForbidden, false},
+	"instr_wasm_available":              {http.StatusForbidden, false},
+	"instr_automated_interaction":       {http.StatusForbidden, false},
+	"instr_probe_missing":               {http.StatusForbidden, false},
+	"missing_meta":                      {http.StatusForbidden, false},
+	"missing_output":                    {http.StatusForbidden, false},
+	"id_mismatch":                       {http.StatusForbidden, false},
+	"invalid_state":                     {http.StatusForbidden, false},
+	"invalid_meta":                      {http.StatusForbidden, false},
+	"behavior_missing":                  {http.StatusForbidden, false},
 }
 
 func (g *Gate) handleRedeem(w http.ResponseWriter, r *http.Request, addr netip.Addr) {
@@ -116,6 +146,10 @@ func (g *Gate) handleRedeem(w http.ResponseWriter, r *http.Request, addr netip.A
 		writeJSON(w, http.StatusInternalServerError, apiError{Reason: "internal_error", Retry: true})
 		return
 	}
+	if len(res.RiskFlags) > 0 || len(res.BlockedBy) > 0 {
+		g.logger.Info("Redeem erfolgreich mit Risikomerkmalen", zap.String("client_ip", ip),
+			zap.Strings("risk_flags", res.RiskFlags), zap.Strings("blocked_by", res.BlockedBy))
+	}
 	g.logger.Debug("Redeem erfolgreich", zap.String("client_ip", ip), zap.String("outcome", "success"))
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "returnTo": returnTo})
 }
@@ -132,6 +166,12 @@ func (g *Gate) rejectResult(w http.ResponseWriter, ip string, res capcore.Result
 		outcome = redeemOutcome{http.StatusForbidden, false}
 	}
 	fields := []zap.Field{zap.String("client_ip", ip), zap.String("reason", res.Reason), zap.Int("status", outcome.status)}
+	if len(res.RiskFlags) > 0 {
+		fields = append(fields, zap.Strings("risk_flags", res.RiskFlags))
+	}
+	if len(res.BlockedBy) > 0 {
+		fields = append(fields, zap.Strings("blocked_by", res.BlockedBy))
+	}
 	if res.Err != nil {
 		fields = append(fields, zap.Error(res.Err))
 		g.logger.Error("Redeem technisch fehlgeschlagen", fields...)

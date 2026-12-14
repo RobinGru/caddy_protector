@@ -304,7 +304,7 @@ func TestInstancesWithSameSecretShareReplayStoreAndPool(t *testing.T) {
 		t.Fatal(err)
 	}
 	provision := func() *CaddyProtector {
-		bb := &CaddyProtector{Secret: testSecret, Difficulty: 40}
+		bb := &CaddyProtector{Secret: testSecret, Difficulty: 40, testNoInstrumentation: true}
 		t.Cleanup(func() { _ = bb.Cleanup() })
 		if err := bb.Provision(ctx); err != nil {
 			t.Fatal(err)
@@ -384,5 +384,37 @@ func TestEndpointPrefixValidationFromCaddyfileAndJSON(t *testing.T) {
 		if err := fromCaddyfile.Validate(); err == nil || !strings.Contains(err.Error(), "endpoint_prefix") {
 			t.Errorf("Caddyfile %q: Validate() error = %v", prefix, err)
 		}
+	}
+}
+
+// With instrumentation on (production default) a redeem without the browser
+// solution is rejected and sets no cookie.
+func TestRedeemWithoutInstrumentationSolutionIsRejected(t *testing.T) {
+	bb := newTestProtectorInstr(t, true)
+	post := func(name string, body []byte) *httptest.ResponseRecorder {
+		req := newChallengeRequest(http.MethodPost, "http://example.com"+bb.EndpointPrefix+name, "192.0.2.1", "UA")
+		req.Body = io.NopCloser(bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		rr := httptest.NewRecorder()
+		if err := bb.ServeHTTP(rr, req, nil); err != nil {
+			t.Fatal(err)
+		}
+		return rr
+	}
+	var ch capcore.Challenge
+	if err := json.Unmarshal(post("challenge", []byte(`{}`)).Body.Bytes(), &ch); err != nil {
+		t.Fatal(err)
+	}
+	sols, err := gatetest.Solve(t.Context(), zeroHasher{}, ch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := bb.gate.NewReturnState("/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rr := post("redeem", gatetest.RedeemBody(ch.Token, sols, state))
+	if rr.Code != http.StatusForbidden || !strings.Contains(rr.Body.String(), "instr_missing") || len(rr.Result().Cookies()) != 0 {
+		t.Fatalf("redeem: %d %s", rr.Code, rr.Body)
 	}
 }

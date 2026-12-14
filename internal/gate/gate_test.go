@@ -225,6 +225,51 @@ func TestRedeemResultMapping(t *testing.T) {
 	}
 }
 
+// TestRedeemInstrumentationMapping pins every instrumentation reason: only the
+// technical failures are retryable 410, all others deliberate 403.
+func TestRedeemInstrumentationMapping(t *testing.T) {
+	gone := map[string]bool{"instr_timeout": true, "instr_stale": true}
+	reasons := []string{
+		"instr_timeout", "instr_stale", "instr_missing", "instr_corrupted", "instr_expired", "instr_failed",
+		"instr_csp_blocked", "instr_natives_tampered", "instr_env_failed", "instr_script_failed",
+		"instr_automated_browser", "failed_challenge", "instr_oversized", "instr_host_unreachable",
+		"instr_isolated", "instr_widget_outdated", "instr_wasm_available", "instr_automated_interaction",
+		"instr_probe_missing", "missing_meta", "missing_output", "id_mismatch", "invalid_state",
+		"invalid_meta", "behavior_missing",
+	}
+	for _, reason := range reasons {
+		t.Run(reason, func(t *testing.T) {
+			if _, ok := redeemOutcomes[reason]; !ok {
+				t.Fatal("no explicit mapping")
+			}
+			e := newEnv(t, func(c *Config) {
+				c.Core = fakeCore{capcore.Result{Reason: reason, BlockedBy: []string{"x"}}}
+			})
+			body := gatetest.RedeemBody("t", nil, e.state(t, "/"))
+			rr := e.do(http.MethodPost, "/__cp/redeem", "192.0.2.1", "UA", body)
+			status := http.StatusForbidden
+			if gone[reason] {
+				status = http.StatusGone
+			}
+			if rr.Code != status {
+				t.Fatalf("status = %d, want %d", rr.Code, status)
+			}
+			if got := strings.Contains(rr.Body.String(), `"retry":true`); got != gone[reason] {
+				t.Fatalf("retry = %v, body %s", got, rr.Body)
+			}
+		})
+	}
+}
+
+func TestRedeemBodyLimit(t *testing.T) {
+	e := newEnv(t, nil)
+	big := strings.Repeat("a", maxRedeemBodyBytes+1)
+	rr := e.do(http.MethodPost, "/__cp/redeem", "192.0.2.1", "UA", []byte(`{"token":"`+big+`"}`))
+	if rr.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413", rr.Code)
+	}
+}
+
 func TestRedeemRejectsMalformedRequests(t *testing.T) {
 	e := newEnv(t, nil)
 	valid := e.state(t, "/")

@@ -1,9 +1,10 @@
 // Package capcore is a native Go port of the server side of Cap's capjs-core
-// 0.1.25 (format 2, protocol "hashwx" only). Tokens and challenges are
-// byte-compatible with the original so that capjs-core can validate tokens
-// minted here and vice versa (see tools/capvectors).
+// 0.1.25 (format 2, protocols "hashwx" and "instrumentation" at obfuscation
+// level 2). Tokens and challenges are byte-compatible with the original so
+// that capjs-core can validate tokens minted here and vice versa (see
+// tools/capvectors).
 //
-// Out of scope: instrumentation, behavior, agents, rsw and the legacy
+// Out of scope: behavior trace, agent detection, rsw and the legacy
 // sha256-pow formats. Protocols are pluggable (see protocol.go).
 package capcore
 
@@ -57,6 +58,14 @@ type Config struct {
 	// Rand is the randomness source for challenges, nonces and IVs. Default
 	// crypto/rand; inject a deterministic reader in tests only.
 	Rand io.Reader
+	// Instrumentation adds the "instrumentation" protocol (client-side browser
+	// checks, appended after hashwx) to every challenge. Its failures reject
+	// the redeem, as in capjs-core.
+	Instrumentation bool
+	// BlockAutomatedBrowsers rejects redeems whose instrumentation detected
+	// automation (Reason instr_automated_browser). Off, detections only appear
+	// in Result.RiskFlags and Result.BlockedBy. Requires Instrumentation.
+	BlockAutomatedBrowsers bool
 	// TokenTTL is the validity reported in Result.Expires after a successful
 	// redeem (capjs-core's tokenTtlMs). Default 20m. Addition to the contract.
 	TokenTTL time.Duration
@@ -78,10 +87,16 @@ type ChallengeSpec struct {
 
 // Solution is one element of RedeemRequest.Solutions. It decodes any JSON
 // value: non-objects are kept as Valid == false so that Redeem can answer
-// "invalid_solution" at the same point capjs-core does.
+// "invalid_solution" at the same point capjs-core does. The fields hold the
+// raw JSON of the keys the protocols read: nonce (hashwx) and instr, error,
+// timeout, blocked (instrumentation).
 type Solution struct {
-	Nonce json.RawMessage
-	valid bool
+	Nonce   json.RawMessage
+	Instr   json.RawMessage
+	Error   json.RawMessage
+	Timeout json.RawMessage
+	Blocked json.RawMessage
+	valid   bool
 }
 
 // NewSolution builds a well-formed solution object from a raw JSON nonce
@@ -101,7 +116,8 @@ func (s *Solution) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &o); err != nil {
 		return err
 	}
-	s.Nonce, s.valid = o["nonce"], true
+	s.Nonce, s.Instr, s.Error, s.Timeout, s.Blocked, s.valid =
+		o["nonce"], o["instr"], o["error"], o["timeout"], o["blocked"], true
 	return nil
 }
 
@@ -164,6 +180,13 @@ type Result struct {
 	Reason  string    // capjs-core reason string when !Success
 	Expires time.Time // now + TokenTTL when Success
 	Err     error     // internal errors only (Reason == ReasonInternal)
+	// RiskFlags are the non-gating detection flags of the instrumentation
+	// protocol (upstream order), set on success.
+	RiskFlags []string
+	// BlockedBy lists the failed gating detection checks. On success they were
+	// detected but BlockAutomatedBrowsers is off; with Reason
+	// instr_automated_browser they caused the rejection.
+	BlockedBy []string
 }
 
 // Server mints and redeems challenges. It has no global state; time is passed
@@ -211,6 +234,9 @@ func New(cfg Config, h Hasher, store NonceStore) (*Server, error) {
 	if cfg.ChallengeTTL < time.Millisecond || cfg.TokenTTL < time.Millisecond {
 		return nil, errors.New("capcore: TTLs must be at least 1ms")
 	}
+	if cfg.BlockAutomatedBrowsers && !cfg.Instrumentation {
+		return nil, errors.New("capcore: BlockAutomatedBrowsers requires Instrumentation")
+	}
 	if cfg.Rand == nil {
 		cfg.Rand = rand.Reader
 	}
@@ -248,7 +274,8 @@ func marshalNoEscape(v any) ([]byte, error) {
 	return bytes.TrimRight(buf.Bytes(), "\n"), nil
 }
 
-// Challenge mints a format-2 hashwx challenge bound to scope.
+// Challenge mints a format-2 challenge (hashwx, plus instrumentation if
+// enabled) bound to scope.
 func (s *Server) Challenge(scope string, now time.Time) (Challenge, error) {
 	iat := now.UnixMilli()
 	exp := iat + s.cfg.ChallengeTTL.Milliseconds()
@@ -256,7 +283,7 @@ func (s *Server) Challenge(scope string, now time.Time) (Challenge, error) {
 	ev := evPlaintext{}
 	out := Challenge{Format: 2, Expires: exp}
 	for _, p := range s.protocols {
-		entries, err := p.Mint(mintEnv{random: s.random})
+		entries, err := p.Mint(mintEnv{random: s.random, now: now, exp: exp})
 		if err != nil {
 			return Challenge{}, err
 		}
@@ -291,7 +318,8 @@ func fail(reason string) Result { return Result{Reason: reason} }
 // reason strings follow capjs-core validateChallenge/validateChallengeV2:
 // missing_token, missing_solutions, invalid_token, scope_mismatch, expired,
 // invalid_token (ev), invalid_solutions (count), invalid_solution (first
-// failing entry), then replay consumption (already_redeemed).
+// failing entry), then replay consumption (already_redeemed), then the
+// instrumentation entries (instr_* reasons).
 //
 // Differences: scope is always enforced (a token minted for scope "" only
 // redeems for scope ""); non-format-2 tokens yield invalid_token; tokens
@@ -336,17 +364,21 @@ func (s *Server) Redeem(ctx context.Context, scope string, req RedeemRequest, no
 		return fail(ReasonInvalidSolutions)
 	}
 
+	var deferred []deferredEntry
 	for i, e := range ev.Expected {
 		sol := req.Solutions[i]
 		if !sol.valid {
 			return fail(ReasonInvalidSolution)
 		}
-		good, err := s.verifyEntry(ctx, e, sol)
+		d, good, err := s.verifyEntry(ctx, e, sol)
 		if err != nil {
 			return Result{Reason: ReasonInternal, Err: err}
 		}
 		if !good {
 			return fail(ReasonInvalidSolution)
+		}
+		if d != nil {
+			deferred = append(deferred, *d)
 		}
 	}
 
@@ -364,22 +396,50 @@ func (s *Server) Redeem(ctx context.Context, scope string, req RedeemRequest, no
 	if !consumed {
 		return fail(ReasonAlreadyRedeemed)
 	}
-	return Result{Success: true, Expires: now.Add(s.cfg.TokenTTL)}
+
+	// Protocols verified after the replay nonce was consumed (instrumentation);
+	// a rejection burns the challenge, like upstream.
+	res := Result{Success: true, Expires: now.Add(s.cfg.TokenTTL)}
+	for _, d := range deferred {
+		v := d.p.VerifyAfterConsume(d.expected, d.sol, now)
+		if v.Reason != "" {
+			return Result{Reason: v.Reason, BlockedBy: v.BlockedBy}
+		}
+		res.RiskFlags = append(res.RiskFlags, v.RiskFlags...)
+		res.BlockedBy = v.BlockedBy
+	}
+	return res
+}
+
+// deferredEntry is a solution whose verification waits for the replay check.
+type deferredEntry struct {
+	p        postConsumeVerifier
+	expected json.RawMessage
+	sol      Solution
 }
 
 // verifyEntry dispatches on the protocol name of the expected entry. A
 // protocol this Server does not run cannot have been minted by it and fails as
-// invalid_solution (upstream does the same for unknown protocols).
-func (s *Server) verifyEntry(ctx context.Context, expected json.RawMessage, sol Solution) (bool, error) {
+// invalid_solution (upstream does the same for unknown protocols). Proof-of-
+// work protocols are verified here; for a postConsumeVerifier the entry is
+// returned for verification after the replay check.
+func (s *Server) verifyEntry(ctx context.Context, expected json.RawMessage, sol Solution) (*deferredEntry, bool, error) {
 	name, ok := expectedProtocol(expected)
 	if !ok {
-		return false, nil
+		return nil, false, nil
 	}
 	p, ok := s.byName[name]
 	if !ok {
-		return false, nil
+		return nil, false, nil
 	}
-	return p.Verify(ctx, expected, sol)
+	switch v := p.(type) {
+	case preConsumeVerifier:
+		good, err := v.Verify(ctx, expected, sol)
+		return nil, good, err
+	case postConsumeVerifier:
+		return &deferredEntry{p: v, expected: expected, sol: sol}, true, nil
+	}
+	return nil, false, nil
 }
 
 // expectedProtocol returns the protocol name of an expected entry; ok is false
