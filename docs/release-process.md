@@ -31,7 +31,9 @@ xcaddy build "$CADDY_VERSION" --with github.com/RobinGru/caddy_protector/v2=.  #
 
 ## Befristete Ausnahmen der Sicherheitsprüfung
 
-`scripts/run-govulncheck.sh` wertet die JSON-Ausgabe von `govulncheck` aus und lässt nur Schwachstellen durch, die in [`scripts/govulncheck-exceptions.txt`](../scripts/govulncheck-exceptions.txt) mit ID, Ablaufdatum und Grund eingetragen sind. Die eingetragenen Advisories haben keine korrigierte Version und stammen aus Caddy selbst (`caddypki` → `smallstep/certificates` → `go-jose/v3`). Sie erscheinen als `::warning::`; jede andere ID und jede Ausnahme nach ihrem Ablaufdatum lässt die Prüfung fehlschlagen. Entferne einen Eintrag, sobald ein Caddy-Update die Abhängigkeit behebt, und verlängere ihn nur nach erneuter Entscheidung des Maintainers.
+`scripts/run-govulncheck.sh` wertet die JSON-Ausgabe von `govulncheck` aus und lässt nur Schwachstellen durch, die in [`scripts/govulncheck-exceptions.txt`](../scripts/govulncheck-exceptions.txt) mit ID, Ablaufdatum und Grund eingetragen sind. Gültige Ausnahmen erscheinen als `::warning::`; jede andere ID und jede Ausnahme nach ihrem Ablaufdatum lässt die Prüfung fehlschlagen. Entferne einen Eintrag, sobald ein Abhängigkeitsupdate den Befund behebt, und verlängere ihn nur nach erneuter Entscheidung des Maintainers.
+
+Für Caddy 2.11.9 zieht dieses Modul Smallstep Certificates v0.31.0 ein. Damit verwenden die gebauten Pakete `go-jose/v4`; die vier Ausnahmen für `go-jose/v3` entfallen. Caddys unverändertes `go.mod` kann `go-jose/v3` weiterhin im Modulgraphen nennen. Prüfe deshalb die tatsächlich verwendeten Pakete mit `go list -deps ./e2e/caddy` und bei einem xcaddy-Build die Binärdatei mit `go version -m ./caddy`.
 
 ## Automatisches Zusammenführen
 
