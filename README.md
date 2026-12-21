@@ -46,6 +46,8 @@ example.com {
 ./caddy validate --config Caddyfile --adapter caddyfile
 ```
 
+Die CAPTCHA-Schwierigkeit stellst du im `caddy_protector`-Block mit `difficulty` ein (Vorgabe: `400000`). Siehe [Konfiguration der Prüfung](docs/konfiguration.md#geheimnis-prüfung-und-freigabe-cookie).
+
 ## Dokumentation
 
 - [Konfiguration und Betrieb](docs/konfiguration.md): Direktiven, Prüfreihenfolge, IP- und Länderlisten, Backend-Schlüssel, Cookies, Proxys und eigene Vorlagen.
