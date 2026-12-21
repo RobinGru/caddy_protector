@@ -1,20 +1,29 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="{{ .Page.Language }}" data-cp-language="{{ .Page.Language }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Sicherheitsprüfung</title>
+<title>{{ .Page.Title }}</title>
 <link rel="license" href="{{ .LicenseURL }}">
 <link rel="stylesheet" href="{{ .WidgetStyleURL }}">
 </head>
 <body>
-<main class="cp-card">
-<h1>Sicherheitsprüfung</h1>
-<p id="cp-status" class="cp-status" role="status" aria-live="polite">Sicherheitsprüfung läuft …</p>
-<progress id="cp-progress" class="cp-progress" max="100" value="0" aria-label="Fortschritt"></progress>
-<button id="cp-retry" class="cp-retry" type="button" hidden>Erneut versuchen</button>
-<noscript><p>JavaScript ist erforderlich.</p></noscript>
+<main class="cp-card" aria-labelledby="cp-title">
+<div class="cp-mark" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+<path d="M12 3 5 6v5c0 4.3 2.8 7.6 7 10 4.2-2.4 7-5.7 7-10V6l-7-3Z"/>
+<path d="m9 12 2 2 4-4"/>
+</svg>
+</div>
+<h1 id="cp-title">{{ .Page.Title }}</h1>
+<p class="cp-description">{{ .Page.Description }}</p>
+<p id="cp-status" class="cp-status" role="status">{{ .Page.Initial }}</p>
+<div class="cp-control">
+<progress id="cp-progress" class="cp-progress" max="100" value="0" aria-label="{{ .Page.ProgressLabel }}"></progress>
+<button id="cp-retry" class="cp-retry" type="button" hidden>{{ .Page.Retry }}</button>
+<noscript><p class="cp-noscript">{{ .Page.NoScript }}</p></noscript>
+</div>
 </main>
 <script type="application/json" id="caddy-protector-config" nonce="{{ .CSPNonce }}">{{ .ConfigJSON }}</script>
 <script type="module" src="{{ .WidgetScriptURL }}" nonce="{{ .CSPNonce }}"></script>

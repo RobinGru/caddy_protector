@@ -4,7 +4,7 @@ import { createApi } from "./api.js";
 import { run } from "./flow.js";
 import { createLoopGuard } from "./loopguard.js";
 import { protocols } from "./protocols.js";
-import { TEXTS, createUI } from "./ui.js";
+import { createUI, getTexts } from "./ui.js";
 
 function readConfig() {
   const el = document.getElementById("caddy-protector-config");
@@ -19,19 +19,20 @@ function readConfig() {
 
 function start() {
   const ui = createUI(document);
+  const texts = getTexts(document.documentElement.dataset.cpLanguage);
   let config;
   try {
     config = readConfig();
   } catch (err) {
     console.error(err);
-    return ui.fail(TEXTS.badConfig, false);
+    return ui.fail(texts.badConfig, false);
   }
   if (typeof WebAssembly !== "object" || typeof Worker !== "function" ||
       typeof DecompressionStream !== "function") {
-    return ui.fail(TEXTS.unsupported, false);
+    return ui.fail(texts.unsupported, false);
   }
 
-  if (navigator.cookieEnabled === false) return ui.fail(TEXTS.noCookies, false);
+  if (navigator.cookieEnabled === false) return ui.fail(texts.noCookies, false);
 
   let storage = null;
   try { storage = window.sessionStorage; } catch { /* guard disabled */ }
@@ -49,7 +50,7 @@ function start() {
     },
     state: config.state,
     ui,
-    texts: TEXTS,
+    texts,
   };
   const go = async () => {
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -59,14 +60,14 @@ function start() {
       location.replace(result.returnTo);
     }
     else if (result.outcome === "reload") location.reload();
-    else if (result.outcome === "denied") ui.fail(TEXTS.denied, false);
-    else ui.fail(TEXTS.failed, true);
+    else if (result.outcome === "denied") ui.fail(texts.denied, false);
+    else ui.fail(texts.failed, true);
   };
   ui.onRetryClick(() => {
     guard.reset();
     go();
   });
-  if (guard.tripped(here)) ui.fail(TEXTS.failed, true);
+  if (guard.tripped(here)) ui.fail(texts.failed, true);
   else go();
 }
 
