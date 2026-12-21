@@ -1,8 +1,8 @@
 // Rendering only: owns all DOM access of the challenge page (ids from
-// challenge_template.html). German texts live here.
+// challenge_template.html). Runtime messages use the server-selected language.
 
-export const TEXTS = {
-  solving: "Sicherheitsprüfung läuft …",
+const german = {
+  solving: "Prüfung läuft …",
   redeeming: "Weiterleitung …",
   retrying: "Neuer Versuch …",
   waiting: "Bitte einen Moment warten …",
@@ -12,6 +12,22 @@ export const TEXTS = {
   unsupported: "Dieser Browser wird nicht unterstützt.",
   badConfig: "Die Seite ist fehlerhaft konfiguriert.",
 };
+
+const english = {
+  solving: "Checking …",
+  redeeming: "Redirecting …",
+  retrying: "Trying again …",
+  waiting: "Please wait a moment …",
+  denied: "Access denied.",
+  failed: "The security check failed.",
+  noCookies: "Cookies are required.",
+  unsupported: "This browser is not supported.",
+  badConfig: "This page is misconfigured.",
+};
+
+export function getTexts(language) {
+  return language === "en" ? english : german;
+}
 
 export function createUI(doc) {
   const byId = (id) => doc.getElementById(id);

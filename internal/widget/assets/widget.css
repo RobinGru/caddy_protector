@@ -1,52 +1,152 @@
-:root { color-scheme: light dark; }
+:root {
+  color-scheme: light dark;
+  --cp-bg: #f3f6fa;
+  --cp-glow: #e6edf9;
+  --cp-surface: #fff;
+  --cp-text: #152238;
+  --cp-secondary: #4a5970;
+  --cp-border: #dbe3ee;
+  --cp-track: #dce5f4;
+  --cp-accent: #305bb1;
+  --cp-accent-soft: #eaf1ff;
+  --cp-error: #a2293d;
+  --cp-shadow: #142a4f18;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cp-bg: #0e1624;
+    --cp-glow: #1b2940;
+    --cp-surface: #152033;
+    --cp-text: #f2f6ff;
+    --cp-secondary: #aebdd3;
+    --cp-border: #34425b;
+    --cp-track: #374764;
+    --cp-accent: #adcbff;
+    --cp-accent-soft: #24395a;
+    --cp-error: #ffabb7;
+    --cp-shadow: #0005;
+  }
+}
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100svh;
   display: grid;
   place-items: center;
-  padding: 1.5rem;
+  padding: clamp(0.75rem, 5vw, 2.5rem);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: Canvas;
-  color: CanvasText;
+  background: radial-gradient(ellipse at 50% 12%, var(--cp-glow), transparent 70%) var(--cp-bg);
+  color: var(--cp-text);
 }
+
 .cp-card {
-  width: min(100%, 26rem);
-  min-height: 9rem; /* reserved space: no layout shift between states */
-  padding: 1.75rem;
-  border: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
-  border-radius: 0.75rem;
+  width: min(100%, 28rem);
+  padding: clamp(1.25rem, 5vw, 2.5rem);
+  border: 1px solid var(--cp-border);
+  border-radius: 1.25rem;
+  background: var(--cp-surface);
+  box-shadow: 0 1rem 3rem var(--cp-shadow);
   text-align: center;
 }
-.cp-card h1 { margin: 0 0 1rem; font-size: 1.15rem; }
-.cp-status { margin: 0 0 1rem; min-height: 3em; }
+
+.cp-mark {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  margin: 0 auto 1rem;
+  border-radius: 0.875rem;
+  background: var(--cp-accent-soft);
+  color: var(--cp-accent);
+}
+
+.cp-mark svg { width: 1.5rem; height: 1.5rem; }
+.cp-card h1 {
+  margin: 0;
+  font-size: clamp(1.375rem, 4vw, 1.875rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.cp-description {
+  max-width: 27ch;
+  margin: 0.65rem auto 1.25rem;
+  color: var(--cp-secondary);
+}
+
+.cp-status, .cp-noscript {
+  margin: 0;
+  color: var(--cp-secondary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.cp-status { min-block-size: 3em; display: grid; align-items: end; }
+
+.cp-control {
+  display: grid;
+  place-items: center;
+  min-block-size: 3.25rem;
+}
+
 .cp-progress {
   display: block;
-  width: 100%;
-  height: 0.5rem;
+  width: min(100%, 16rem);
+  height: 0.375rem;
   appearance: none;
   border: 0;
-  border-radius: 0.25rem;
-  background: color-mix(in srgb, CanvasText 15%, transparent);
+  border-radius: 1rem;
+  background: var(--cp-track);
   overflow: hidden;
 }
+
 .cp-progress::-webkit-progress-bar { background: transparent; }
-.cp-progress::-webkit-progress-value { background: AccentColor; transition: width 0.2s linear; }
-.cp-progress::-moz-progress-bar { background: AccentColor; }
+.cp-progress::-webkit-progress-value {
+  background: var(--cp-accent);
+  border-radius: 1rem;
+}
+.cp-progress::-moz-progress-bar { background: var(--cp-accent); border-radius: 1rem; }
 .cp-progress[hidden], .cp-retry[hidden] { display: none; }
+.cp-card:has(.cp-noscript) :is(.cp-progress, .cp-status) { display: none; }
+
 .cp-retry {
+  min-height: 2.75rem;
   font: inherit;
-  padding: 0.5rem 1.25rem;
+  font-weight: 600;
+  padding: 0.5rem 1rem;
   border: 1px solid currentColor;
-  border-radius: 0.5rem;
-  background: transparent;
-  color: inherit;
+  border-radius: 0.625rem;
+  background: var(--cp-surface);
+  color: var(--cp-accent);
   cursor: pointer;
 }
-.cp-failed .cp-status { color: color-mix(in srgb, red 70%, CanvasText); }
-@media (prefers-reduced-motion: reduce) {
-  .cp-progress::-webkit-progress-value { transition: none; }
+
+.cp-retry:hover { background: var(--cp-accent-soft); }
+.cp-retry:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.cp-failed .cp-status { color: var(--cp-error); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cp-card { animation: cp-appear 220ms ease-out both; }
+  .cp-progress::-webkit-progress-value { transition: width 180ms ease-out; }
+  .cp-retry { transition: background-color 150ms ease-out; }
 }
+
+@keyframes cp-appear {
+  from { opacity: 0; transform: translateY(0.3rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (forced-colors: active) {
+  .cp-card, .cp-mark { border: 1px solid CanvasText; }
+  .cp-progress { border: 1px solid CanvasText; }
+  .cp-progress::-webkit-progress-value { background: Highlight; }
+  .cp-progress::-moz-progress-bar { background: Highlight; }
+}
+
 .cp-instr-frame {
   position: absolute;
   width: 1px;

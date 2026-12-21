@@ -47,6 +47,13 @@ func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request)
 		"CSPNonce":   "",
 	}
 
+	var pageLanguage string
+	if bb.TemplatePath == "" {
+		pageCopy := widget.LocalizePage(strings.Join(r.Header.Values("Accept-Language"), ","))
+		data["Page"] = pageCopy
+		pageLanguage = pageCopy.Language
+	}
+
 	setNoStoreHeaders(w)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("X-Bot-Barrier", "challenge")
@@ -67,6 +74,11 @@ func (bb *CaddyProtector) serveChallenge(w http.ResponseWriter, r *http.Request)
 		bb.logger.Error("Challenge-Seite konnte nicht gerendert werden", zap.Error(err))
 		http.Error(w, "Challenge-Seite konnte nicht gerendert werden", http.StatusInternalServerError)
 		return nil
+	}
+
+	if pageLanguage != "" {
+		w.Header().Set("Content-Language", pageLanguage)
+		w.Header().Add("Vary", "Accept-Language")
 	}
 
 	_, err = w.Write(page.Bytes())

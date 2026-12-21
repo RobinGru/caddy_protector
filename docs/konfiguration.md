@@ -25,6 +25,8 @@ Für Installation und ein vollständiges Caddyfile siehe [Schnellstart](../READM
 
 Im Caddyfile sind Zeitwerte positive ganze Minuten, etwa `120` oder `120m`. `cookie_path` beginnt mit `/`. Bei Zahlenwerten steht `0` oder eine fehlende Angabe für die Vorgabe; negative Werte werden abgelehnt. Erzeuge das Geheimnis zufällig, etwa mit `openssl rand -hex 32`, und verwende es nicht für `bypass_api_key`. `secret` und `bypass_api_key` dürfen Platzhalter wie `{$VAR}` (beim Laden des Caddyfiles) oder `{env.VAR}` (beim Start) enthalten; bleibt nach dem Ersetzen ein Platzhalter übrig, startet das Modul nicht.
 
+Die Schwierigkeit lässt sich pro `caddy_protector`-Block im Caddyfile setzen. `difficulty 400000` entspricht der Vorgabe. Ein geänderter Wert wird beim nächsten Reload wirksam und macht laufende Prüfungen und bestehende Freigabe-Cookies dieses Blocks ungültig.
+
 Betreibe den Dienst in der Produktion über HTTPS und lasse `cookie_secure` und `cookie_http_only` aktiviert. Ein gültiges Freigabe-Cookie ermöglicht bis zum Ablauf den Zugriff durch diese Middleware; die Autorisierung des Zieldienstes gilt weiterhin. Wenn du `secret` änderst, werden vorhandene Freigabe-Cookies, Challenges und Rückkehrzustände ungültig.
 
 Challenges und Cookies sind an den Host (ohne Port; beim Cookie an `cookie_domain`, falls gesetzt) und an einen Fingerabdruck der Policy gebunden: `difficulty`, `block_agents`, `block_automated_browsers`, `block_automated_behavior`, `endpoint_prefix`, `cookie_name`, `cookie_path` und `cookie_domain`. Handler mit abweichender Policy erkennen einander nicht an, auch bei gleichem `secret`; ändert ein Reload einen dieser Werte, werden bestehende Cookies und offene Challenges ungültig. Das Cookie ist zusätzlich an den User-Agent gebunden. Ungültige Werte für `cookie_name`, `cookie_path` oder `cookie_domain` sowie `cookie_same_site None` mit `cookie_secure false` verhindern den Start. Pro Cookie gelten die Budgets `cookie_max_requests_per_minute` (festes Minutenfenster) und `cookie_max_ips` (IPv6 je /64 gezählt). Gezählt werden nur Anfragen, die über das Cookie freigegeben werden. Wird ein Budget überschritten oder weicht der User-Agent ab, gilt das Cookie als fehlend und die Prüfseite wird erneut ausgeliefert (Protokoll auf Info-Ebene). Die Budgets liegen im Speicher und sind auf 100 000 Cookies begrenzt; ist der Speicher voll, werden zuerst Einträge ohne Aktivität seit 10 Minuten und danach der am längsten inaktive Eintrag verdrängt. Ein verdrängtes Cookie beginnt mit leerem Budget.
@@ -114,6 +116,8 @@ Der Schlüssel wird ausschließlich als einzelner `X-API-Key`-Header akzeptiert.
 Der Header wird unverändert an den Zieldienst weitergereicht. Entferne oder maskiere ihn in Zugriffsprotokollen von Caddy, vorgeschalteten Proxys und dem Zieldienst. Halte den Schlüssel serverseitig und verlasse dich weiterhin auf die Authentifizierung und Autorisierung des Zieldienstes. Zum Widerruf ändere den Schlüssel und lade Caddy neu.
 
 ## Prüfseite, Vorlagen und CSP
+
+Die eingebaute Prüfseite wählt Deutsch oder Englisch anhand der vom Browser gesendeten Sprachpräferenzen. Ist keine der beiden Sprachen in einem gültigen Header angegeben, erscheint Englisch. Ohne verwertbare Sprachangabe erscheint Deutsch. Eigene Vorlagen werden nicht automatisch übersetzt.
 
 | Direktive | Bedeutung | Vorgabe |
 | --- | --- | --- |
